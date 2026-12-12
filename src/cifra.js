@@ -73,7 +73,7 @@ function aadManifesto(size, blocks) {
 
 /** מאמתים את תיאור הקובץ לפני פתיחת כל מקטע כדי לזהות שינוי גודל או קטיעה. */
 function validarManifesto(chave, meta) {
-  if (!meta || meta.v !== 2 || !Number.isSafeInteger(meta.size) || meta.size <= 0) throw new Error('נתוני הצפנת GCM אינם תקינים.');
+  if (!meta || meta.v !== 2 || meta.block !== GCM_PLAIN_BLOCK || !Number.isSafeInteger(meta.size) || meta.size <= 0) throw new Error('נתוני הצפנת GCM אינם תקינים.');
   const blocos = Math.ceil(meta.size / GCM_PLAIN_BLOCK); // מחשבים כמה מקטעים אמורים להיות בקובץ.
   if (!Number.isSafeInteger(meta.blocks) || meta.blocks !== blocos) throw new Error('מספר מקטעי הקובץ אינו תואם.');
   const base = Buffer.from(meta.iv || '', 'base64'); // טוענים את nonce הבסיסי.
