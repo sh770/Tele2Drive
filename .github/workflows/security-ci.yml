@@ -73,7 +73,11 @@ jobs:
       - name: Download and verify official support binaries
         shell: pwsh
         run: ./build/download-vendor.ps1
-      - name: Build unpacked Windows package
+      - name: Verify vendor files before packaging
+        run: npm run vendor:verify
+      - name: Build Windows installer and portable package
+        run: npm run dist:public
+      - name: Build unpacked Windows package for inspection
         run: npx electron-builder --win --dir --config build/public.config.js
       - name: Verify packaged Hebrew application
         run: node build/verify-asar.js --public
