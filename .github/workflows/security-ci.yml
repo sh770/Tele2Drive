@@ -75,6 +75,9 @@ jobs:
         run: ./build/download-vendor.ps1
       - name: Verify vendor files before packaging
         run: npm run vendor:verify
+      - name: Verify WinFsp installer-time check
+        shell: pwsh
+        run: ./build/verify-winfsp.ps1 -MsiPath ./vendor/winfsp.msi
       - name: Build Windows installer and portable package
         run: npm run dist:public
       - name: Build unpacked Windows package for inspection
