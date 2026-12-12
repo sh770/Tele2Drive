@@ -5,7 +5,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { norm, parentOf, baseOf, tagParte: tagMsg } = require('./index-store');
+const { norm, keyOf, parentOf, baseOf, tagParte: tagMsg } = require('./index-store');
 
 const PART_SIZE = 1900 * 1024 * 1024; // abaixo do limite de 2 GB por arquivo do Telegram
 const FAKE_TOTAL = 1024 ** 5; // 1 PB: o Windows mostra a unidade como "infinita"
@@ -328,11 +328,52 @@ class DriveServer {
     }
   }
 
+  _cleanupTrashParents(p) {
+    const trash = this.index.trashPath(); // קוראים את תיקיית סל המחזור.
+    if (!trash) return; // אין מה לנקות לפני יצירת הסל.
+    let current = norm(p); // מתחילים מתיקיית האב של הפריט שהוסר.
+    while (this.index.isTrashPath(current) && keyOf(current) !== keyOf(trash)) {
+      const node = this.index.get(current); // בודקים אם תיקיית הביניים עדיין קיימת.
+      if (!node || node.type !== 'dir' || this.index.list(current).length) break; // לא מסירים תיקייה שמכילה פריטים.
+      this.index.remove(current); // מסירים תיקיית ביניים ריקה בלבד.
+      current = parentOf(current); // עולים לתיקיית האב.
+    }
+  }
+
+  _trashOriginalFolders(p) {
+    const originals = new Set(); // אוספים נתיבי מקור של תיקיות שנמחקות לצמיתות.
+    const walk = (key) => {
+      const node = this.index.nodes.get(key); // קוראים את הרשומה בעץ.
+      if (!node) return;
+      if (node.type === 'dir') {
+        if (node.trashOriginalPath) originals.add(node.trashOriginalPath); // תיקיית מקור שנמצאת בסל.
+        for (const child of this.index.children.get(key) || []) walk(child); // עוברים על תת-העץ.
+      }
+    };
+    walk(keyOf(p)); // מתחילים בפריט שנמחק.
+    for (const original of originals) {
+      if (this.ganchos.aoExcluirLixeira) this.ganchos.aoExcluirLixeira(original); // מעדכנים מיפוי ערוץ אם תיקיית שורש נמחקה לצמיתות.
+    }
+  }
+
   async _delete(req, res, p) {
-    const manter = this.ganchos.antesDeApagar ? this.ganchos.antesDeApagar(p) : false;
-    const removed = this.index.remove(p);
-    if (!manter) await this._deleteOrphans(removed);
-    res.writeHead(204);
+    const trash = this.index.trashPath(); // בודקים אם סל המחזור כבר הוגדר.
+    if (keyOf(p) === '/' || (trash && keyOf(p) === keyOf(trash))) throw Object.assign(new Error('לא ניתן למחוק את תיקיית השורש או את סל המחזור עצמו.'), { code: 'EPERM' }); // מגינים על תיקיות הבסיס.
+    if (this.index.isTrashPath(p)) {
+      this._trashOriginalFolders(p); // מעדכנים ערוצים של תיקיות שנמחקות לצמיתות.
+      const removed = this.index.remove(p); // מחיקה מתוך הסל היא מחיקה סופית מהאינדקס.
+      await this._deleteOrphans(removed); // מוחקים הודעות Telegram רק אם אין להן הפניות נוספות.
+      this._cleanupTrashParents(parentOf(p)); // מנקים תיקיות ביניים ריקות.
+      this.log(`נמחק לצמיתות מתוך סל המחזור: ${p}`); // מתעדים מחיקה סופית.
+    } else {
+      const root = this.index.ensureTrashPath(); // יוצרים סל מחזור אם עדיין לא קיים.
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-') + '-' + crypto.randomBytes(4).toString('hex'); // מזהה ייחודי לכל פעולת מחיקה.
+      const destination = `${root}/${stamp}/${p.slice(1)}`; // שומרים את מבנה הנתיב המקורי בתוך הסל.
+      this.index.mkdirp(parentOf(destination), true); // יוצרים את תיקיות הביניים.
+      this.index.move(p, destination, false); // מעבירים לסל בלי למחוק הודעות Telegram.
+      this.log(`הועבר לסל המחזור: ${p}`); // מתעדים העברה שניתנת לשחזור.
+    }
+    res.writeHead(204); // מאשרים את פעולת WebDAV.
     res.end();
   }
 
@@ -352,12 +393,24 @@ class DriveServer {
     if (!destHeader) { res.writeHead(400); return res.end('Missing Destination'); }
     let dest;
     try { dest = norm(decodeURIComponent(new URL(destHeader, 'http://x').pathname)); } catch { res.writeHead(400); return res.end(); }
-    const overwrite = (req.headers.overwrite || 'T').toUpperCase() !== 'F';
-    const existed = !!this.index.get(dest);
-    const removed = req.method === 'MOVE' ? this.index.move(p, dest, overwrite) : this.index.copy(p, dest, overwrite);
-    await this._deleteOrphans(removed);
-    if (this.ganchos.aoMover) this.ganchos.aoMover(p, dest, req.method === 'COPY');
-    res.writeHead(existed ? 204 : 201);
+    const sourceInTrash = this.index.isTrashPath(p); // בודקים אם המקור בסל.
+    const destinationInTrash = this.index.isTrashPath(dest); // בודקים אם היעד בסל.
+    const trashRoot = this.index.trashPath(); // נתיב תיקיית הסל.
+    if (trashRoot && (keyOf(p) === keyOf(trashRoot) || keyOf(dest) === keyOf(trashRoot))) throw Object.assign(new Error('לא ניתן להעביר או להעתיק את תיקיית סל המחזור עצמה.'), { code: 'EPERM' }); // מגינים על תיקיית הסל.
+    const sourceNode = this.index.get(p); // שומרים הפניה לרשומת המקור לפני שינוי הנתיב.
+    const originalPath = sourceNode && sourceNode.trashOriginalPath ? sourceNode.trashOriginalPath : p; // שומרים את הנתיב המקורי לצורך שחזור ערוץ.
+    const requestedOverwrite = (req.headers.overwrite || 'T').toUpperCase() !== 'F'; // קוראים את מדיניות ההחלפה של הלקוח.
+    const overwrite = sourceInTrash && !destinationInTrash ? false : requestedOverwrite; // שחזור אינו דורס קובץ קיים.
+    const existed = !!this.index.get(dest); // בודקים אם היעד כבר קיים.
+    const copy = req.method === 'COPY'; // מזהים אם הפעולה היא העתקה.
+    const removed = copy ? this.index.copy(p, dest, overwrite) : this.index.move(p, dest, overwrite); // מעדכנים את האינדקס.
+    await this._deleteOrphans(removed); // מוחקים רק הודעות שהתייתמו עקב החלפה.
+    if (this.ganchos.aoMover) {
+      if (!sourceInTrash && !destinationInTrash) this.ganchos.aoMover(p, dest, copy); // תנועה רגילה מחוץ לסל.
+      else if (sourceInTrash && !destinationInTrash && keyOf(originalPath) !== keyOf(dest)) this.ganchos.aoMover(originalPath, dest, copy); // שחזור או העתקה מהסל.
+    }
+    if (!copy && sourceInTrash && !destinationInTrash) this._cleanupTrashParents(parentOf(p)); // מנקים תיקיות סל ריקות לאחר שחזור.
+    res.writeHead(existed ? 204 : 201); // מחזירים קוד מתאים.
     res.end();
   }
 
