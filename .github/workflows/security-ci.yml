@@ -70,3 +70,5 @@ jobs:
           }
       - name: Run automated tests
         run: npm run test:ci
+      - name: Build unpacked Windows package
+        run: npx electron-builder --win --dir --config build/public.config.js
