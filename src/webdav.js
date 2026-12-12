@@ -264,9 +264,11 @@ class DriveServer {
         const caption = chave ? '🔒 Tele2כונן (encrypted file)' : `📁 ${p}${nPartes > 1 || (nPartes === null && i > 0) ? ` (part ${i + 1}${nPartes ? '/' + nPartes : ''})` : ''}`;
         const r = await envio.concluir(caption);
         enviadoAntes += r.size;
-        const x = ref ? { msgId: r.msgId, size: r.size, chat: ref, dono: true } : { msgId: r.msgId, size: r.size };
-        if (r.cx) x.cx = r.cx;
-        parts.push(x);
+        const x = ref ? { msgId: r.msgId, size: r.size, chat: ref, dono: true } : { msgId: r.msgId, size: r.size }; // גודל המקור נשאר הגודל שמוצג לכונן.
+        if (r.cx) x.cx = r.cx; // שומרים את נתוני אימות ההצפנה.
+        if (r.cipherSize) x.cipherSize = r.cipherSize; // שומרים גם את גודל הנתונים שהועלו בפועל.
+        parts.push(x); // מוסיפים את החלק לאינדקס.
+
         envio = null;
       };
       let fim = false;
