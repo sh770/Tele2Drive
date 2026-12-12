@@ -76,17 +76,39 @@ function get(port, p, range) {
   // ---------- cofre da chave ----------
   const { chave, cofre } = cifra.criarCofre('senha-secreta');
   assert.ok(cifra.abrirCofre(cofre, 'senha-secreta').equals(chave));
-  assert.throws(() => cifra.abrirCofre(cofre, 'errada'), /Wrong encryption password/);
-  assert.throws(() => cifra.criarCofre('123'), /at least 6 characters/);
+  assert.throws(() => cifra.abrirCofre(cofre, 'errada'), /סיסמת ההצפנה שגויה/);
+  assert.throws(() => cifra.criarCofre('123'), /לפחות 6 תווים/);
   const cofre2 = cifra.embrulhar(chave, 'nova-senha-123');
   assert.ok(cifra.abrirCofre(cofre2, 'nova-senha-123').equals(chave) && cofre2.id === cofre.id);
   assert.ok(!JSON.stringify(cofre).includes(chave.toString('base64')), 'a chave não vai aberta no índice');
-  // CTR: decifrar a partir de qualquer byte
-  const claro = crypto.randomBytes(3 * MB + 77);
-  const c = cifra.novoCifrador(chave);
-  const cif = Buffer.concat([c.cifrar(claro.subarray(0, 1000)), c.cifrar(claro.subarray(1000))]);
-  for (const o of [0, 5, 16, 1000, MB, MB + 3, 3 * MB + 70]) assert.ok(cifra.aplicarCTR(chave, c.iv, o, cif.subarray(o, o + 5000)).equals(claro.subarray(o, o + 5000)), 'CTR no byte ' + o);
-  console.log('OK: cofre com senha (certa/errada/troca) e CTR em qualquer posição');
+  // GCM: כל מקטע מאומת בנפרד וניתן לקרוא אותו באופן אקראי.
+  const claro = crypto.randomBytes(3 * MB + 77); // יוצרים קובץ בדיקה גדול ממספר מקטעים.
+  const c = cifra.novoCifrador(chave); // יוצרים מצפין GCM חדש.
+  const dados1 = c.cifrar(claro.subarray(0, 1000)); // מזינים חלק ראשון שאינו ממלא מקטע.
+  const dados2 = c.cifrar(claro.subarray(1000)); // מזינים את יתר הקובץ.
+  const final = c.finalizar(); // מסיימים את הקובץ ומפיקים מניפסט אימות.
+  const cif = Buffer.concat([dados1, dados2, final.dados]); // מחברים את הרשומות המוצפנות.
+  assert.strictEqual(final.meta.size, claro.length); // בודקים שגודל המקור נשמר במניפסט.
+  for (let i = 0; i < final.meta.blocks; i++) {
+    const o = i * cifra.GCM_PLAIN_BLOCK; // ההיסט במידע המקורי.
+    const co = i * cifra.GCM_BLOCK; // ההיסט בנתונים המוצפנים.
+    const block = cif.subarray(co, co + cifra.GCM_BLOCK); // שולפים רשומת GCM אחת.
+    const opened = cifra.aplicarGCM(chave, final.meta, co, block); // מאמתים ומפענחים את הרשומה.
+    assert.ok(opened.equals(claro.subarray(o, o + opened.length)), 'GCM block ' + i); // משווים למידע המקורי.
+  }
+  const tampered = Buffer.from(cif); // יוצרים עותק לצורך בדיקת שינוי זדוני.
+  tampered[123] ^= 1; // משנים בית אחד בנתונים המוצפנים.
+  assert.throws(() => cifra.aplicarGCM(chave, final.meta, 0, tampered.subarray(0, MB)), /אימות שלמות הקובץ נכשל/); // שינוי חייב להיכשל באימות.
+  const alteredMeta = { ...final.meta, size: final.meta.size + 1 }; // משנים את גודל הקובץ במניפסט.
+  assert.throws(() => cifra.aplicarGCM(chave, alteredMeta, 0, cif.subarray(0, MB)), /אימות שלמות הקובץ נכשל/); // שינוי מטא-נתונים חייב להיכשל.
+  // CTR ישן נשאר נתמך כדי לאפשר פתיחת קבצים שכבר הועלו.
+  const oldIv = crypto.randomBytes(16); // יוצרים IV לפורמט הישן.
+  const oldCipher = crypto.createCipheriv('aes-256-ctr', chave, oldIv); // מצפינים בפורמט CTR הישן.
+  const oldData = Buffer.concat([oldCipher.update(claro), oldCipher.final()]); // יוצרים קובץ legacy.
+  for (const o of [0, 5, 16, 1000, MB, MB + 3, claro.length - 7]) {
+    assert.ok(cifra.aplicarCTR(chave, oldIv.toString('base64'), o, oldData.subarray(o, o + 5000)).equals(claro.subarray(o, o + 5000)), 'CTR legacy at ' + o); // בודקים קריאה אקראית לאחור.
+  }
+  console.log('OK: cofre עם סיסמה, GCM מאומת במקטעים ותאימות לקובצי CTR ישנים');
 
   // ---------- envio direto pelo servidor da unidade ----------
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tdenvio-'));
