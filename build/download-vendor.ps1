@@ -1,18 +1,19 @@
 $ErrorActionPreference = 'Stop'
 
-# נתיבי העבודה של הורדת רכיבי התמיכה.
+# טוענים את גרסאות הרכיבים ואת ערכי ה-Hash המקובעים במקור.
 $repoRoot = Split-Path -Parent $PSScriptRoot
+$manifestPath = Join-Path $repoRoot 'src/vendor-integrity.json'
+$manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
 $vendorDir = Join-Path $repoRoot 'vendor'
 $tempDir = Join-Path $env:TEMP 'Tele2Drive-vendor-download'
-$rcloneZip = Join-Path $tempDir 'rclone-v1.76.1-windows-amd64.zip'
-$winfspMsi = Join-Path $vendorDir 'winfsp.msi'
+$rcloneZip = Join-Path $tempDir 'rclone.zip'
 $extractDir = Join-Path $tempDir 'rclone'
+$rcloneExePath = Join-Path $vendorDir 'rclone.exe'
+$winfspMsiPath = Join-Path $vendorDir 'winfsp.msi'
 
-# גרסאות וחתימות SHA-256 שנלקחו ממטא-נתוני ה-Releases הרשמיים ב-GitHub.
-$rcloneUrl = 'https://github.com/rclone/rclone/releases/download/v1.76.1/rclone-v1.76.1-windows-amd64.zip'
-$rcloneZipSha256 = 'dd427474e0cdb8bf1461c742340c893f153ec7bede92e5c1c80659248ec1dfa8'
-$winfspUrl = 'https://github.com/winfsp/winfsp/releases/download/v2.2/winfsp-2.2.26323.msi'
-$winfspSha256 = '36ce01f9eedbbe6842b7fb4bedc79d7d4f71983e8aceb6877b46a07b331c7e19'
+# בונים כתובות הורדה מתוך הגרסאות המאושרות.
+$rcloneUrl = "https://github.com/rclone/rclone/releases/download/v$($manifest.rcloneVersion)/rclone-v$($manifest.rcloneVersion)-windows-amd64.zip"
+$winfspUrl = "https://github.com/winfsp/winfsp/releases/download/$($manifest.winfspTag)/winfsp-$($manifest.winfspVersion).msi"
 
 # יוצרים תיקיות עבודה נקיות.
 New-Item -ItemType Directory -Path $vendorDir -Force | Out-Null
@@ -21,43 +22,51 @@ New-Item -ItemType Directory -Path $tempDir -Force | Out-Null
 New-Item -ItemType Directory -Path $extractDir -Force | Out-Null
 
 # מורידים את חבילת rclone מהמקור הרשמי.
-Write-Host 'Downloading official rclone 1.76.1...'
+Write-Host "Downloading official rclone $($manifest.rcloneVersion)..."
 Invoke-WebRequest -Uri $rcloneUrl -OutFile $rcloneZip
 
 # מאמתים את קובץ ה-ZIP לפני חילוץ או הרצה של תוכנו.
 $actualZipHash = (Get-FileHash -LiteralPath $rcloneZip -Algorithm SHA256).Hash.ToLowerInvariant()
-if ($actualZipHash -ne $rcloneZipSha256) {
-    throw "rclone archive SHA-256 mismatch. Expected $rcloneZipSha256, received $actualZipHash."
+if ($actualZipHash -ne $manifest.rcloneArchiveSha256) {
+    throw "rclone archive SHA-256 mismatch. Expected $($manifest.rcloneArchiveSha256), received $actualZipHash."
 }
 
 # מחלצים רק לאחר שה-Hash של הארכיון אומת.
 Expand-Archive -LiteralPath $rcloneZip -DestinationPath $extractDir -Force
 $rcloneExe = Get-ChildItem -LiteralPath $extractDir -Filter 'rclone.exe' -File -Recurse | Select-Object -First 1
 if (-not $rcloneExe) { throw 'rclone.exe was not found in the verified archive.' }
-Copy-Item -LiteralPath $rcloneExe.FullName -Destination (Join-Path $vendorDir 'rclone.exe') -Force
+Copy-Item -LiteralPath $rcloneExe.FullName -Destination $rcloneExePath -Force
 
-# מורידים את מתקין WinFsp מה-Releases הרשמיים.
-Write-Host 'Downloading official WinFsp 2.2...'
-Invoke-WebRequest -Uri $winfspUrl -OutFile $winfspMsi
-
-# מאמתים את ה-MSI לפני שהוא נכלל במתקין של Tele2Drive.
-$actualMsiHash = (Get-FileHash -LiteralPath $winfspMsi -Algorithm SHA256).Hash.ToLowerInvariant()
-if ($actualMsiHash -ne $winfspSha256) {
-    throw "WinFsp MSI SHA-256 mismatch. Expected $winfspSha256, received $actualMsiHash."
+# מאמתים גם את קובץ ההפעלה שחולץ.
+$actualRcloneHash = (Get-FileHash -LiteralPath $rcloneExePath -Algorithm SHA256).Hash.ToLowerInvariant()
+if ($actualRcloneHash -ne $manifest.rcloneSha256) {
+    throw "rclone.exe SHA-256 mismatch. Expected $($manifest.rcloneSha256), received $actualRcloneHash."
 }
 
-# בודקים גם חתימת Authenticode אם קיימת, ומדווחים את זהות החותם.
-$rcloneSignature = Get-AuthenticodeSignature -LiteralPath (Join-Path $vendorDir 'rclone.exe')
-$winfspSignature = Get-AuthenticodeSignature -LiteralPath $winfspMsi
-Write-Host "rclone.exe SHA-256: $((Get-FileHash -LiteralPath (Join-Path $vendorDir 'rclone.exe') -Algorithm SHA256).Hash.ToLowerInvariant())"
+# מורידים את מתקין WinFsp מה-Releases הרשמיים.
+Write-Host "Downloading official WinFsp $($manifest.winfspVersion)..."
+Invoke-WebRequest -Uri $winfspUrl -OutFile $winfspMsiPath
+
+# מאמתים את ה-MSI ואת זהות החותם לפני הכללתו במתקין.
+$actualMsiHash = (Get-FileHash -LiteralPath $winfspMsiPath -Algorithm SHA256).Hash.ToLowerInvariant()
+if ($actualMsiHash -ne $manifest.winfspMsiSha256) {
+    throw "WinFsp MSI SHA-256 mismatch. Expected $($manifest.winfspMsiSha256), received $actualMsiHash."
+}
+$winfspSignature = Get-AuthenticodeSignature -LiteralPath $winfspMsiPath
+if ($winfspSignature.Status -ne 'Valid') { throw "WinFsp MSI signature is not valid: $($winfspSignature.Status)" }
+if ($winfspSignature.SignerCertificate.Subject -notmatch [regex]::Escape($manifest.winfspSigner)) {
+    throw "Unexpected WinFsp signer: $($winfspSignature.SignerCertificate.Subject)"
+}
+
+# מדווחים על מצב החתימות וה-Hashes שאומתו.
+$rcloneSignature = Get-AuthenticodeSignature -LiteralPath $rcloneExePath
+Write-Host "rclone.exe SHA-256: $actualRcloneHash"
 Write-Host "rclone.exe Authenticode: $($rcloneSignature.Status)"
-if ($rcloneSignature.SignerCertificate) { Write-Host "rclone.exe signer: $($rcloneSignature.SignerCertificate.Subject)" }
 Write-Host "WinFsp MSI SHA-256: $actualMsiHash"
 Write-Host "WinFsp MSI Authenticode: $($winfspSignature.Status)"
-if ($winfspSignature.SignerCertificate) { Write-Host "WinFsp MSI signer: $($winfspSignature.SignerCertificate.Subject)" }
+Write-Host "WinFsp MSI signer: $($winfspSignature.SignerCertificate.Subject)"
 
-# חתימה קיימת שאינה תקינה היא סיבה לעצור; קובץ ללא חתימה נשען על ה-Hash הרשמי המקובע.
+# חתימת rclone שאינה תקינה מצביעה על שינוי או פגיעה בקובץ.
 if ($rcloneSignature.Status -notin @('Valid', 'NotSigned')) { throw "rclone.exe Authenticode verification failed: $($rcloneSignature.Status)" }
-if ($winfspSignature.Status -notin @('Valid', 'NotSigned')) { throw "WinFsp MSI Authenticode verification failed: $($winfspSignature.Status)" }
 
-Write-Host 'PASS: official support binaries downloaded and their pinned SHA-256 hashes verified.'
+Write-Host 'PASS: official support binaries downloaded and verified against pinned hashes and signer.'
