@@ -481,10 +481,11 @@ class TelegramStorage {
   /** O 1º trecho de todo arquivo e o último (se o tamanho é conhecido) ficam guardados em disco. */
   _cacheavel(part, offset) {
     if (!this.previas) return false; // בלי מטמון אין מה לשמור.
-    if (part && typeof part.cx === 'object') return false; // לא משתמשים במטמון הישן עם היסטים של רשומות GCM.
-    if (offset === 0) return true; // שומרים את תחילת הקובץ הישן או הלא-מוצפן.
-    const size = typeof part === 'object' ? part.size : 0; // קוראים את גודל החלק.
-    if (size && offset === Math.floor((size - 1) / CHUNK) * CHUNK) return true; // שומרים את המקטע האחרון.
+    if (offset === 0) return true; // שומרים את תחילת הקובץ.
+    const size = typeof part === 'object' ? part.size : 0; // גודל המידע המקורי.
+    const gcm = !!(part && part.cx && typeof part.cx === 'object'); // מזהים פורמט GCM.
+    const lastOffset = gcm ? Math.floor((size - 1) / GCM_PLAIN_BLOCK) * GCM_BLOCK : Math.floor((size - 1) / CHUNK) * CHUNK; // מחשבים את ההיסט האחרון בדיסק.
+    if (size && offset === lastOffset) return true; // שומרים את המקטע האחרון.
     const r = this._regioes.get(this._chavePrev(part)); // בודקים אם נדרשת תמונת אזור.
     return !!r && r.has(offset); // מחזירים אם ההיסט מסומן לשמירה.
   }
