@@ -43,8 +43,15 @@ function render(s) {
   // take the app key (public build) or show the QR code — so Options and Log stay out of the way.
   document.querySelector('nav').classList.toggle('oculto', !logado);
   document.querySelectorAll('.nav').forEach((b) => b.classList.remove('oculto'));
-  $('usuario').innerHTML = s.user ? `Signed in as<br><b></b>` : '';
-  if (s.user) $('usuario').querySelector('b').textContent = s.user.name || s.user.phone;
+  const usuario = $('usuario'); // מאפסים את אזור המשתמש.
+  usuario.replaceChildren(); // מסירים תוכן קודם בלי לפרש HTML.
+  if (s.user) {
+    usuario.append('Signed in as'); // מוסיפים תווית קבועה.
+    usuario.append(document.createElement('br')); // מוסיפים מעבר שורה.
+    const nomeUsuario = document.createElement('b'); // יוצרים רכיב שם.
+    nomeUsuario.textContent = s.user.name || s.user.phone || ''; // מציגים פרטי חשבון כטקסט בלבד.
+    usuario.append(nomeUsuario); // מצרפים את השם לממשק.
+  }
 
   const semChave = !s.hasApi;
   const publico = s.variante === 'public';
@@ -90,12 +97,19 @@ function render(s) {
   $('btAbrir').classList.toggle('oculto', !m);
   $('btDesmontar').classList.toggle('oculto', !m);
   $('letra').disabled = !!m;
-  const sel = $('letra');
-  const letras = [...new Set([...(m ? [m.letter] : []), ...s.freeLetters])].sort();
-  const atual = m ? m.letter : (sel.value || s.letter);
+  const sel = $('letra'); // שומרים הפניה לבורר אות הכונן.
+  const letras = [...new Set([...(m ? [m.letter] : []), ...s.freeLetters])]
+    .map((L) => String(L).toUpperCase()).filter((L) => /^[A-Z]$/.test(L)).sort(); // מקבלים אותיות כונן בלבד.
+  const atual = m ? m.letter : (sel.value || s.letter); // שומרים את הבחירה הקיימת.
   if (sel.dataset.l !== letras.join()) {
-    sel.innerHTML = letras.map((L) => `<option value="${L}">${L}:</option>`).join('');
-    sel.dataset.l = letras.join();
+    sel.replaceChildren(); // מסירים אפשרויות קודמות בלי לפרש HTML.
+    for (const L of letras) {
+      const option = document.createElement('option'); // יוצרים אפשרות חדשה.
+      option.value = L; // מגדירים ערך אות כונן.
+      option.textContent = `${L}:`; // מציגים את האות כטקסט.
+      sel.append(option); // מוסיפים את האפשרות לבורר.
+    }
+    sel.dataset.l = letras.join(); // שומרים חתימה של רשימת האותיות.
   }
   sel.value = letras.includes(atual) ? atual : (letras.includes(s.letter) ? s.letter : letras[letras.length - 1] || '');
   $('nArq').textContent = s.stats.files.toLocaleString('en-US');
@@ -112,19 +126,35 @@ function render(s) {
   renderCifra(s.cifra);
   renderChave(s.apiKey);
 
-  const at = $('atividade');
-  if (!s.activity.length) at.innerHTML = '<p class="vazio">No transfers right now.</p>';
-  else {
-    at.innerHTML = '';
+  const at = $('atividade'); // אזור הצגת ההעברות.
+  if (!s.activity.length) {
+    const vazio = document.createElement('p'); // יוצרים הודעת מצב ריק.
+    vazio.className = 'vazio'; // שומרים על העיצוב הקיים.
+    vazio.textContent = 'No transfers right now.'; // מציגים טקסט קבוע.
+    at.replaceChildren(vazio); // מחליפים תוכן בלי לפרש HTML.
+  } else {
+    at.replaceChildren(); // מנקים העברות קודמות.
     for (const a of s.activity) {
-      const pct = a.total ? Math.min(100, (a.done / a.total) * 100) : 0;
-      const el = document.createElement('div');
-      el.className = 'item';
-      el.innerHTML = `<span class="tipo"></span><span class="nome"></span><span></span><div class="barra"><i style="width:${pct.toFixed(1)}%"></i></div>`;
-      el.children[0].textContent = a.type;
-      el.children[1].textContent = a.name;
-      el.children[2].textContent = a.total ? `${fmt(a.done)} / ${fmt(a.total)}` : fmt(a.done);
-      at.appendChild(el);
+      const total = Math.max(0, Number(a.total) || 0); // מנרמלים גודל כולל.
+      const done = Math.max(0, Number(a.done) || 0); // מנרמלים התקדמות.
+      const pct = total ? Math.min(100, (done / total) * 100) : 0; // מגבילים התקדמות לטווח בטוח.
+      const el = document.createElement('div'); // יוצרים שורת העברה.
+      el.className = 'item'; // מגדירים עיצוב שורה.
+      const tipo = document.createElement('span'); // יוצרים תווית סוג פעולה.
+      tipo.className = 'tipo'; // מגדירים עיצוב.
+      tipo.textContent = String(a.type || ''); // מציגים ערך כטקסט.
+      const nome = document.createElement('span'); // יוצרים שם קובץ.
+      nome.className = 'nome'; // מגדירים עיצוב.
+      nome.textContent = String(a.name || ''); // מציגים שם קובץ כטקסט בלבד.
+      const tamanho = document.createElement('span'); // יוצרים תווית גודל.
+      tamanho.textContent = total ? `${fmt(done)} / ${fmt(total)}` : fmt(done); // מציגים התקדמות.
+      const barra = document.createElement('div'); // יוצרים פס התקדמות.
+      barra.className = 'barra'; // מגדירים עיצוב.
+      const preenchimento = document.createElement('i'); // יוצרים את החלק המלא של הפס.
+      preenchimento.style.width = `${pct.toFixed(1)}%`; // מגדירים רוחב מספרי בלבד.
+      barra.append(preenchimento); // מצרפים את המילוי לפס.
+      el.append(tipo, nome, tamanho, barra); // מרכיבים את שורת ההעברה.
+      at.append(el); // מוסיפים את השורה לממשק.
     }
   }
   const log = $('log');
