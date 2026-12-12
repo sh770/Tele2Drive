@@ -1,4 +1,5 @@
 $ErrorActionPreference = 'Stop'
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 # טוענים את גרסאות הרכיבים ואת ערכי ה-Hash המקובעים במקור.
 $repoRoot = Split-Path -Parent $PSScriptRoot
@@ -23,7 +24,7 @@ New-Item -ItemType Directory -Path $extractDir -Force | Out-Null
 
 # מורידים את חבילת rclone מהמקור הרשמי.
 Write-Host "Downloading official rclone $($manifest.rcloneVersion)..."
-Invoke-WebRequest -Uri $rcloneUrl -OutFile $rcloneZip
+Invoke-WebRequest -UseBasicParsing -Uri $rcloneUrl -OutFile $rcloneZip
 
 # מאמתים את קובץ ה-ZIP לפני חילוץ או הרצה של תוכנו.
 $actualZipHash = (Get-FileHash -LiteralPath $rcloneZip -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -45,7 +46,7 @@ if ($actualRcloneHash -ne $manifest.rcloneSha256) {
 
 # מורידים את מתקין WinFsp מה-Releases הרשמיים.
 Write-Host "Downloading official WinFsp $($manifest.winfspVersion)..."
-Invoke-WebRequest -Uri $winfspUrl -OutFile $winfspMsiPath
+Invoke-WebRequest -UseBasicParsing -Uri $winfspUrl -OutFile $winfspMsiPath
 
 # מאמתים את ה-MSI ואת זהות החותם לפני הכללתו במתקין.
 $actualMsiHash = (Get-FileHash -LiteralPath $winfspMsiPath -Algorithm SHA256).Hash.ToLowerInvariant()
