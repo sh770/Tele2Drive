@@ -47,12 +47,16 @@ function avaliar({ atual, cache, ignorada }) {
   };
 }
 
-// GET a JSON document. Follows one redirect (api.github.com does not need it today, but a
-// self-hosted mirror might), fails on any non-200 and on timeouts.
+// GET a JSON document. Allows at most one redirect, and only within api.github.com.
 function httpJson(url, { timeout = TIMEOUT_MS } = {}) {
   return new Promise((resolve, reject) => {
     const pedido = (alvo, saltos) => {
-      const req = https.get(alvo, {
+      let destino;
+      try { destino = new URL(alvo); } catch { return reject(new Error('invalid update URL')); }
+      if (destino.protocol !== 'https:' || destino.hostname !== 'api.github.com' || destino.port) {
+        return reject(new Error('update check is restricted to api.github.com'));
+      }
+      const req = https.get(destino, {
         headers: {
           'User-Agent': 'Tele2Drive-update-check',
           Accept: 'application/vnd.github+json',
@@ -61,7 +65,12 @@ function httpJson(url, { timeout = TIMEOUT_MS } = {}) {
       }, (res) => {
         if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && saltos > 0) {
           res.resume();
-          return pedido(res.headers.location, saltos - 1);
+          let redirect;
+          try { redirect = new URL(res.headers.location, destino); } catch { return reject(new Error('invalid update redirect')); }
+          if (redirect.protocol !== 'https:' || redirect.hostname !== 'api.github.com' || redirect.port) {
+            return reject(new Error('update redirect to an untrusted host was blocked'));
+          }
+          return pedido(redirect.toString(), saltos - 1);
         }
         if (res.statusCode !== 200) {
           res.resume();
