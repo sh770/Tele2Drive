@@ -70,7 +70,7 @@ function decifrarSegredo(enc) {
 function lerArquivoConfig() {
   for (const f of [configFile, configFile + '.bak']) {
     try { const j = JSON.parse(fs.readFileSync(f, 'utf8')); if (f !== configFile) registrar('config.json אינו קריא: נעשה שימוש בעותק הגיבוי'); return j; }
-    catch (e) { if (e.code !== 'ENOENT') registrar(`${path.basename(f)} unreadable: ${e.message}`); }
+    catch (e) { if (e.code !== 'ENOENT') registrar(`${path.basename(f)} אינו קריא: ${e.message}`); }
   }
   return {};
 }
@@ -78,13 +78,13 @@ function lerArquivoConfig() {
 function loadConfig() {
   const raw = lerArquivoConfig();
   const cfg = { ...raw };
-  registrar(`--- Starting v${app.getVersion()} (${app.isPackaged ? 'installed' : 'dev'}) data=${dataDir} encryption=${safeStorage.isEncryptionAvailable()}`);
+  registrar(`--- הפעלה v${app.getVersion()} (${app.isPackaged ? 'מותקן' : 'פיתוח'}) נתונים=${dataDir} הצפנה=${safeStorage.isEncryptionAvailable()}`);
   for (const k of SECRET_KEYS) {
     if (raw[k + 'Enc']) {
-      try { cfg[k] = decifrarSegredo(raw[k + 'Enc']); registrar(`${k}: read (${cfg[k].length})`); }
-      catch (e) { cfg[k] = ''; naoLidos[k] = raw[k + 'Enc']; registrar(`${k}: could NOT decrypt (kept in the file): ${e.message}`); }
+      try { cfg[k] = decifrarSegredo(raw[k + 'Enc']); registrar(`${k}: נקרא (${cfg[k].length})`); }
+      catch (e) { cfg[k] = ''; naoLidos[k] = raw[k + 'Enc']; registrar(`${k}: הפענוח נכשל (הערך נשמר בקובץ): ${e.message}`); }
       delete cfg[k + 'Enc'];
-    } else if (raw[k]) registrar(`${k}: in plain text (will be encrypted)`);
+    } else if (raw[k]) registrar(`${k}: טקסט גלוי (יוצפן)`);
   }
   return cfg;
 }
@@ -151,11 +151,11 @@ function updateTray(state) {
   const m = state && state.mounted;
   tray.setToolTip(m ? `Tele2Drive — כונן ${m.letter}: מחובר` : 'Tele2Drive');
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: 'Open Tele2Drive', click: () => { win.show(); win.focus(); } },
+    { label: 'פתיחת Tele2Drive', click: () => { win.show(); win.focus(); } },
     m ? { label: `פתיחת כונן ${m.letter}:`, click: () => shell.openPath(`${m.letter}:\\`) } : { label: 'חיבור הכונן', enabled: state && state.status === 'conectado', click: () => doMount() },
     m ? { label: 'ניתוק הכונן', click: () => engine.unmount() } : { type: 'separator' },
     { type: 'separator' },
-    { label: 'Quit', click: () => quitApp() },
+    { label: 'יציאה', click: () => quitApp() },
   ]));
 }
 
@@ -232,7 +232,7 @@ app.on('before-quit', (e) => { if (!quitting) { e.preventDefault(); quitApp(); }
 // ---------- IPC (só invoke; o renderer não tem Node) ----------
 const wrap = (fn) => async (_e, ...args) => {
   try { return { ok: true, data: await fn(...args) }; }
-  catch (e) { const m = traduz(e); if (engine) engine.log('Error:', m); return { ok: false, error: m }; }
+  catch (e) { const m = traduz(e); if (engine) engine.log('שגיאה:', m); return { ok: false, error: m }; }
 };
 function traduz(e) {
   const m = e.errorMessage || e.message || String(e);
