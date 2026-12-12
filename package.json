@@ -15,8 +15,8 @@
     "clean": "node build/limpar.js",
     "dist:personal": "npm run vendor:verify && node build/limpar-dist.js && electron-builder --win nsis portable && node build/limpar-dist.js && node build/limpar.js",
     "dist:public": "npm run vendor:verify && node build/limpar-dist.js && electron-builder --win nsis portable --config build/public.config.js && node build/limpar-dist.js && node build/limpar.js",
-    "vendor:download": "build\\\\download-vendor.bat",
-    "vendor:verify": "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File build\\\\verify-vendor.ps1"
+    "vendor:download": "build/download-vendor.bat",
+    "vendor:verify": "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File build/verify-vendor.ps1"
   },
   "build": {
     "appId": "com.dimzfrantic.tele2drive",
