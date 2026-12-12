@@ -112,7 +112,7 @@ function isAllowedExternalUrl(raw) {
   try {
     const url = new URL(raw); // מנתחים את כתובת היעד.
     if (url.protocol !== 'https:' || url.username || url.password || url.port) return false; // דוחים פרוטוקול, פרטי משתמש ופורט לא צפויים.
-    const githubRelease = url.hostname.toLowerCase() === 'github.com' && url.pathname.startsWith('/sh770/Tele2Drive/releases/'); // מתירים רק עמודי גרסאות של המאגר.
+    const githubRelease = url.hostname.toLowerCase() === 'github.com' && url.pathname.startsWith(`/${atualizacao.REPO}/releases/`); // מתירים רק עמודי גרסאות של המאגר שהוגדר.
     const telegramPortal = url.hostname.toLowerCase() === 'my.telegram.org'; // מתירים את פורטל המפתחים הרשמי של Telegram.
     return githubRelease || telegramPortal; // כל יעד אחר נדחה.
   } catch { return false; } // דוחים כתובת לא תקינה.
