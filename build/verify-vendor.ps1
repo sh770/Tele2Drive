@@ -1,4 +1,8 @@
-param(\n    [string]$VendorDir\n)\n\n$ErrorActionPreference = 'Stop'
+param(
+    [string]$VendorDir
+)
+
+$ErrorActionPreference = 'Stop'
 
 # טוענים את רשימת הרכיבים המאושרת.
 $repoRoot = Split-Path -Parent $PSScriptRoot
