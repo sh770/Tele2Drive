@@ -1,10 +1,10 @@
 'use strict';
-// Criptografia opcional dos arquivos (Opções > Criptografia).
-// - Cada arquivo é cifrado com AES-256-CTR antes de sair do PC (o Telegram só recebe bytes embaralhados).
-//   CTR permite ler qualquer trecho do arquivo (vídeo pulando, miniaturas) sem baixar tudo.
-// - A chave-mestra é aleatória. No índice (salvo no canal) vai só ela "embrulhada" com a senha da pessoa
-//   (scrypt + AES-256-GCM): sem a senha ninguém abre. Trocar a senha só reembrulha a chave.
-// - Neste PC a chave-mestra fica guardada cifrada pelo Windows (DPAPI), para não pedir a senha toda vez.
+// הצפנת קבצים אופציונלית (הגדרות > הצפנה).
+// - קבצים חדשים מוצפנים ב-AES-256-GCM במקטעים עצמאיים עם תג אימות לכל מקטע.
+// - אפשר לקרוא טווחים אקראיים בלי להוריד את הקובץ כולו, וכל מקטע מאומת לפני הצגתו.
+// - קבצים ישנים שהוצפנו ב-AES-256-CTR נשארים נתמכים לקריאה לצורך תאימות לאחור.
+// - המפתח הראשי אקראי; באינדקס נשמר רק עותק שלו שמוגן בסיסמה באמצעות scrypt ו-AES-256-GCM.
+// - במחשב זה המפתח נשמר באמצעות Windows DPAPI דרך Electron SafeStorage.
 const crypto = require('crypto');
 
 const SCRYPT = { N: 1 << 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
