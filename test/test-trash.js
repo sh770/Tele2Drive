@@ -7,6 +7,7 @@ const os = require('os'); // יצירת תיקייה זמנית.
 const path = require('path'); // בניית נתיבי קבצים.
 const { IndexStore } = require('../src/index-store'); // אינדקס הקבצים.
 const { DriveServer } = require('../src/webdav'); // שרת WebDAV הנבדק.
+const { Pastas } = require('../src/pastas'); // ניהול ערוצי תיקיות.
 
 const encodePath = (value) => value.split('/').map((part) => encodeURIComponent(part)).join('/'); // קידוד כל מקטע בנתיב.
 
@@ -34,6 +35,8 @@ const encodePath = (value) => value.split('/').map((part) => encodeURIComponent(
 
   try {
     index.mkdirp('/Docs', true); // יוצרים תיקייה רגילה.
+    index.mkdirp('/סל מחזור', true); // יוצרים תיקייה קיימת של המשתמש בשם סל מחזור.
+    index.putFile('/סל מחזור/keep.txt', { size: 4, parts: [{ msgId: 99, size: 4, dono: true }] }); // מוסיפים בה קובץ שאסור לדרוס.
     index.putFile('/Docs/one.txt', { size: 3, parts: [{ msgId: 101, size: 3, dono: true }] }); // מוסיפים קובץ לדוגמה.
     let response = await request('DELETE', '/Docs/one.txt'); // מוחקים את הקובץ מהכונן.
     assert.strictEqual(response.status, 204); // המחיקה הרכה הצליחה.
@@ -41,8 +44,12 @@ const encodePath = (value) => value.split('/').map((part) => encodeURIComponent(
     assert.strictEqual(index.isOriginalPathTrashed('/Docs/one.txt'), true); // נתיב המקור נשמר לצורך שחזור.
     assert.strictEqual(deleted.length, 0); // לא נמחקה הודעה מ-Telegram.
     const trashRoot = index.trashPath(); // קוראים את נתיב סל המחזור שנוצר.
+    assert.notStrictEqual(trashRoot, '/סל מחזור'); // בוחרים שם חלופי כדי לשמור תיקייה קיימת של המשתמש.
+    assert.ok(index.get('/סל מחזור/keep.txt')); // מוודאים שהתוכן הקיים נשאר ללא שינוי.
     const trashedOne = [...index.nodes.values()].find((node) => node.type === 'file' && node.trashOriginalPath === '/Docs/one.txt'); // מאתרים את הקובץ בסל.
     assert.ok(trashedOne && index.isTrashPath(trashedOne.path)); // מוודאים שהקובץ הועבר לסל.
+    const pastas = new Pastas({ index, tg: {}, log: () => {} }); // יוצרים מנהל תיקיות מינימלי לבדיקה.
+    assert.strictEqual(pastas.topo(trashedOne.path), null); // סל המחזור אינו יוצר ערוץ Telegram נפרד.
     response = await request('DELETE', trashRoot); // מנסים למחוק את תיקיית סל המחזור עצמה.
     assert.strictEqual(response.status, 403); // תיקיית הסל מוגנת ממחיקה.
 
