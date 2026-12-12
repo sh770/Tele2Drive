@@ -1,9 +1,9 @@
-$ErrorActionPreference = 'Stop'
+param(\n    [string]$VendorDir\n)\n\n$ErrorActionPreference = 'Stop'
 
 # טוענים את רשימת הרכיבים המאושרת.
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $manifest = Get-Content -LiteralPath (Join-Path $repoRoot 'src/vendor-integrity.json') -Raw | ConvertFrom-Json
-$vendorDir = Join-Path $repoRoot 'vendor'
+if ([string]::IsNullOrWhiteSpace($VendorDir)) { $vendorDir = Join-Path $repoRoot 'vendor' } else { $vendorDir = (Resolve-Path -LiteralPath $VendorDir).Path }
 $rclonePath = Join-Path $vendorDir 'rclone.exe'
 $winfspPath = Join-Path $vendorDir 'winfsp.msi'
 
