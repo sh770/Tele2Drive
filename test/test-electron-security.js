@@ -1,0 +1,38 @@
+'use strict';
+
+// בדיקות סטטיות להגדרות Electron, למדיניות CSP ולמניעת הזרקת HTML בממשק.
+const assert = require('assert'); // בדיקת תנאים.
+const fs = require('fs'); // קריאת קובצי המקור.
+const path = require('path'); // בניית נתיבי קבצים.
+const root = path.join(__dirname, '..'); // תיקיית הפרויקט.
+const read = (file) => fs.readFileSync(path.join(root, file), 'utf8'); // קוראים קובץ מקור.
+
+const main = read('main.js'); // תהליך Electron הראשי.
+const preload = read('preload.js'); // גשר IPC.
+const html = read('renderer/index.html'); // מסמך הממשק.
+const app = read('renderer/app.js'); // קוד ממשק המשתמש.
+
+assert.match(main, /contextIsolation:\s*true/); // מחייבים בידוד הקשר.
+assert.match(main, /nodeIntegration:\s*false/); // מונעים גישת Node מתוך renderer.
+assert.match(main, /sandbox:\s*true/); // מפעילים sandbox.
+assert.match(main, /webSecurity:\s*true/); // משאירים הגנות דפדפן פעילות.
+assert.match(main, /allowRunningInsecureContent:\s*false/); // חוסמים תוכן לא מאובטח.
+assert.match(main, /isTrustedIpcSender\(event\)/); // כל IPC חייב לעבור אימות מקור.
+assert.match(main, /event\.senderFrame === win\.webContents\.mainFrame/); // רק המסגרת הראשית מורשית.
+assert.match(main, /isAllowedExternalUrl\(url\)/); // קישורים חיצוניים עוברים רשימת היתרים.
+assert.match(main, /will-redirect/); // הפניות בתוך החלון חסומות.
+assert.match(main, /await verifyWinFsp\(winfspMsi\)/); // MSI נבדק לפני הרצה מתוך האפליקציה.
+assert.match(main, /JSON\.stringify\(String\(process\.env\.TELEDISCO_SHOT_TAB\)\)/); // ערך בדיקת צילום מקודד לפני הזרקה ל-JavaScript.
+
+assert.match(html, /object-src 'none'/); // חוסמים תוספים ואובייקטים.
+assert.match(html, /base-uri 'none'/); // מונעים שינוי כתובת בסיס.
+assert.match(html, /connect-src 'none'/); // חוסמים חיבורי רשת מתוך renderer.
+assert.match(html, /frame-src 'none'/); // חוסמים טעינת מסגרות.
+assert.match(html, /script-src 'self'/); // מאפשרים סקריפטים מקומיים בלבד.
+
+assert.match(preload, /contextBridge\.exposeInMainWorld\('api'/); // חושפים API מצומצם בלבד.
+assert.doesNotMatch(preload, /ipcRenderer\.send\(/); // לא חושפים שליחת IPC כללית.
+assert.doesNotMatch(app, /\.innerHTML\s*=\s*`/); // לא מזריקים מחרוזות דינמיות כתבניות HTML.
+assert.doesNotMatch(app, /sel\.innerHTML|at\.innerHTML/); // בורר אותיות והעברות נבנים באמצעות DOM בטוח.
+
+console.log('PASS: Electron isolation, IPC origin checks, CSP, external URL allowlist, and renderer DOM safety');
