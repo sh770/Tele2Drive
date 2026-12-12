@@ -177,7 +177,7 @@ class DriveServer {
     }
     if ((node.parts || []).some((x) => x.cx) && this.ganchos.podeAbrirCifrado && !this.ganchos.podeAbrirCifrado()) {
       this.log('Encrypted file without the password on this PC:', node.path, '(enter the password in Options > Encryption)');
-      res.writeHead(403); return res.end('Encrypted file: the encryption password is missing on this PC');
+      res.writeHead(403); return res.end('קובץ מוצפן: סיסמת ההצפנה חסרה במחשב זה');
     }
     const ext = path.extname(node.path).toLowerCase();
     const headers = {
@@ -213,7 +213,7 @@ class DriveServer {
       }
       res.end();
     } catch (e) {
-      this.log('Failed to read', node.path, e.message);
+      this.log('קריאת הקובץ נכשלה', node.path, e.message);
       if (e && e.code === 'ENOENT' && !aborted && this.index.get(node.path)) {
         try {
           const manter = this.ganchos.antesDeApagar ? this.ganchos.antesDeApagar(node.path) : false;
@@ -233,9 +233,9 @@ class DriveServer {
       // Some clients (rclone in direct mode) can send the file before the folder's MKCOL lands.
       // Create the missing parents instead of failing: a 409 here loses the whole upload.
       try { this.index.mkdirp(parentOf(p)); parent = this.index.get(parentOf(p)); } catch { parent = null; }
-      if (parent && parent.type === 'dir') this.log('Created missing folder for upload:', parentOf(p));
+      if (parent && parent.type === 'dir') this.log('נוצרה תיקייה חסרה לצורך העלאה:', parentOf(p));
     }
-    if (!parent || parent.type !== 'dir') { await this._readBody(req); res.writeHead(409); return res.end('Parent folder does not exist'); }
+    if (!parent || parent.type !== 'dir') { await this._readBody(req); res.writeHead(409); return res.end('תיקיית האב אינה קיימת'); }
     const existing = this.index.get(p);
     if (existing && existing.type === 'dir') { await this._readBody(req); res.writeHead(405); return res.end(); }
 
@@ -261,7 +261,7 @@ class DriveServer {
       };
       const fechar = async () => {
         const i = parts.length;
-        const caption = chave ? '🔒 Tele2Drive (encrypted file)' : `📁 ${p}${nPartes > 1 || (nPartes === null && i > 0) ? ` (part ${i + 1}${nPartes ? '/' + nPartes : ''})` : ''}`;
+        const caption = chave ? '🔒 Tele2כונן (encrypted file)' : `📁 ${p}${nPartes > 1 || (nPartes === null && i > 0) ? ` (part ${i + 1}${nPartes ? '/' + nPartes : ''})` : ''}`;
         const r = await envio.concluir(caption);
         enviadoAntes += r.size;
         const x = ref ? { msgId: r.msgId, size: r.size, chat: ref, dono: true } : { msgId: r.msgId, size: r.size };
@@ -281,7 +281,7 @@ class DriveServer {
           if (noEnvio >= PART_SIZE) await fechar();
         }
       }
-      if (fim || req.aborted) throw new Error('Upload cancelled');
+      if (fim || req.aborted) throw new Error('ההעלאה בוטלה');
       if (envio && noEnvio > 0) await fechar();
       const recebido = parts.reduce((a, x) => a + x.size, 0);
       if (total !== null && recebido !== total) throw new Error(`Incomplete upload (${recebido} of ${total} bytes)`);
@@ -298,7 +298,7 @@ class DriveServer {
     const size = parts.reduce((a, x) => a + x.size, 0);
     const old = this.index.putFile(p, { size, parts });
     const seg = Math.max((Date.now() - t.started) / 1000, 0.1);
-    this.log(`Sent to Telegram: ${p} (${(size / 1048576).toFixed(1)} MB in ${Math.round(seg)} s${chave ? ', encrypted' : ''})`);
+    this.log(`נשלח ל־Telegram: ${p} (${(size / 1048576).toFixed(1)} MB in ${Math.round(seg)} s${chave ? ', encrypted' : ''})`);
     await this._deleteOrphans(old, this.carenciaApagar);
     res.writeHead(existing ? 204 : 201);
     res.end();
@@ -322,7 +322,7 @@ class DriveServer {
       grupos.get(k).add(x.msgId);
     }
     for (const [k, ids] of grupos) {
-      try { await this.storage.deleteMessages([...ids], k ? JSON.parse(k) : null); } catch (e) { this.log('Could not delete old messages', e.message); }
+      try { await this.storage.deleteMessages([...ids], k ? JSON.parse(k) : null); } catch (e) { this.log('לא ניתן למחוק הודעות ישנות', e.message); }
     }
   }
 
