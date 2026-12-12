@@ -70,7 +70,7 @@ class Pastas {
       const e = { path: top, title: titulo, ref, lastId: 0, at: Date.now() };
       this.mapa()[k] = e;
       this.index.changed();
-      this.log(`Private channel "${titulo}" created for folder ${top}.`);
+      this.log(`ערוץ פרטי "${titulo}" created for folder ${top}.`);
       return e;
     })().finally(() => this._criando.delete(k));
     this._criando.set(k, pr);
@@ -89,7 +89,7 @@ class Pastas {
         e.path = paraTop; e.title = baseOf(paraTop); e.at = Date.now();
         this.mapa()[keyOf(paraTop)] = e;
         this.index.changed();
-        if (!e.off) this.tg.renomearCanal(e.ref, e.title).then(() => this.log(`Channel renamed to "${e.title}".`)).catch((x) => this.log('Could not rename the channel:', x.errorMessage || x.message));
+        if (!e.off) this.tg.renomearCanal(e.ref, e.title).then(() => this.log(`שם הערוץ שונה ל־ "${e.title}".`)).catch((x) => this.log('לא ניתן לשנות את שם הערוץ:', x.errorMessage || x.message));
         return;
       }
       // a pasta deixou de ser da raiz: o canal fica guardado (desligado)
@@ -105,13 +105,13 @@ class Pastas {
     if (!e || norm(p) !== top || e.off) return false;
     e.off = true; e.at = Date.now();
     this.index.changed();
-    this.log(`Folder "${baseOf(top)}" removed from the drive. The channel "${e.title}" and the files stay on Telegram (you can bring it back in the Sync tab).`);
+    this.log(`Folder "${baseOf(top)}" הוסרה מהכונן. הערוץ "${e.title}" and the files stay on Telegram (you can bring it back in the Sync tab).`);
     return true;
   }
 
   _agendar() {
     clearTimeout(this._timer);
-    this._timer = setTimeout(() => this.processarPendentes().catch((x) => this.log('Folders:', x.errorMessage || x.message)), 8000);
+    this._timer = setTimeout(() => this.processarPendentes().catch((x) => this.log('תיקיות:', x.errorMessage || x.message)), 8000);
   }
 
   /** Cria canais das pastas novas e move para o canal certo os arquivos que mudaram de pasta. */
@@ -151,7 +151,7 @@ class Pastas {
         const lote = itens.slice(a, a + 100);
         let novos;
         try { novos = await this.tg.encaminhar(de, lote.map((x) => x.n.parts[x.i].msgId), ref); }
-        catch (x) { this.log('Could not move files into the folder channel:', x.errorMessage || x.message); continue; }
+        catch (x) { this.log('לא ניתן להעביר קבצים לערוץ התיקייה:', x.errorMessage || x.message); continue; }
         const antigos = [];
         lote.forEach((x, j) => {
           if (!novos[j]) return;
@@ -164,7 +164,7 @@ class Pastas {
         await this.e.apagarOrfas(antigos);
       }
     }
-    if (movidos) this.log(`${movidos} file(s) stored in the channel of folder ${top}.`);
+    if (movidos) this.log(`${movidos} קבצים נשמרו בערוץ של התיקייה ${top}.`);
   }
 
   // ---------- canais criados no celular ----------
@@ -199,7 +199,7 @@ class Pastas {
       this.index.mkdirp(p, true);
       this.mapa()[keyOf(p)] = { path: this.index.get(p).path, title: c.title, ref: { type: 'channel', id: String(c.id), hash: String(c.hash) }, lastId: 0, at: Date.now() };
       this.index.changed();
-      this.log(`Private channel "${c.title}" found: it became the folder ${p} in the drive.`);
+      this.log(`ערוץ פרטי "${c.title}" נמצא: הוא הפך לתיקייה ${p} in the drive.`);
     }
     // canais apagados no Telegram -> a entrada sai da lista de pastas (não há nada para trazer de volta).
     // Entradas já tiradas da unidade (off) também são checadas: senão uma pasta "fora da unidade"
@@ -215,7 +215,7 @@ class Pastas {
       if (this.index.get(e.path)) this.index.remove(e.path);
       delete this.mapa()[chave];
       this.index.changed();
-      this.log(`The channel "${e.title}" was deleted on Telegram: removed from the folder list.`);
+      this.log(`The channel "${e.title}" נמחק ב־Telegram: הוסר מרשימת התיקיות.`);
     }
   }
 
@@ -302,7 +302,7 @@ class Pastas {
   esquecer(chave) {
     const m = this.mapa();
     const e = m[chave];
-    if (!e) throw new Error('Folder not found.');
+    if (!e) throw new Error('התיקייה לא נמצאה.');
     if (this.index.get(e.path)) this.index.remove(e.path);
     delete m[chave];
     this.index.changed();
@@ -312,8 +312,8 @@ class Pastas {
 
   reativar(chave) {
     const e = this.mapa()[chave];
-    if (!e) throw new Error('Folder not found.');
-    if (e.apagado) throw new Error('That channel was deleted on Telegram.');
+    if (!e) throw new Error('התיקייה לא נמצאה.');
+    if (e.apagado) throw new Error('הערוץ הזה נמחק ב־Telegram.');
     let p = e.path;
     if (this.index.get(p) && this.entrada(p) !== e) throw new Error(`Another folder ${p} already exists. Rename it first.`);
     e.off = false; e.lastId = 0; e.at = Date.now();
