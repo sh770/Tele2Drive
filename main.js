@@ -59,6 +59,7 @@ function lerArquivoConfig() {
 function loadConfig() {
   const raw = lerArquivoConfig(); // קוראים את ההגדרות הגולמיות מהדיסק.
   const cfg = { ...raw }; // יוצרים עותק עבודה.
+  let precisaMigrar = false; // מסמנים סודות ישנים שעדיין שמורים כטקסט גלוי.
   registrar(`--- הפעלה v${app.getVersion()} (${app.isPackaged ? 'מותקן' : 'פיתוח'}) נתונים=${dataDir} הצפנה=${safeStorage.isEncryptionAvailable()}`); // מתעדים זמינות DPAPI.
   for (const k of SECRET_KEYS) {
     if (raw[k + 'Enc']) {
@@ -71,7 +72,18 @@ function loadConfig() {
         registrar(`${k}: הפענוח נכשל (הערך נשמר בקובץ): ${e.message}`); // מתעדים את סיבת הכשל.
       }
       delete cfg[k + 'Enc']; // שומרים במבנה העבודה רק את הערך המפוענח.
-    } else if (raw[k]) registrar(`${k}: טקסט גלוי (יוצפן בשמירה הבאה)`); // מזהירים על הגדרה ישנה שאינה מוצפנת.
+    } else if (raw[k]) {
+      registrar(`${k}: נמצא סוד ישן בטקסט גלוי`); // מתעדים סוד ישן בלי לחשוף את ערכו.
+      if (safeStorage.isEncryptionAvailable()) precisaMigrar = true; // מבצעים הצפנה מיידית אם DPAPI זמין.
+    }
+  }
+  if (precisaMigrar) {
+    try {
+      saveConfig(cfg); // כותבים מחדש את ההגדרות כך שהסודות יישמרו מוצפנים גם בקובץ הגיבוי.
+      registrar('סודות ישנים הוצפנו אוטומטית באמצעות Windows DPAPI.');
+    } catch (e) {
+      registrar('לא ניתן להשלים הצפנת סודות ישנים: ' + e.message); // מתעדים כשל בלי לרשום ערכים רגישים.
+    }
   }
   return cfg; // מחזירים הגדרות לשימוש המנוע.
 }
