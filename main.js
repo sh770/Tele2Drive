@@ -85,6 +85,15 @@ function loadConfig() {
     try {
       saveConfig(cfg); // כותבים מחדש את ההגדרות כך שהסודות יישמרו מוצפנים גם בקובץ הגיבוי.
       registrar('סודות ישנים הוצפנו אוטומטית באמצעות Windows DPAPI.');
+      const hasUnreadLegacy = Object.values(naoLidos).some((value) => String(value).startsWith('l1:')); // בודקים אם נשאר סוד ישן שלא הצלחנו לפענח.
+      if (!hasUnreadLegacy) {
+        try {
+          fs.unlinkSync(path.join(dataDir, 'chave-local.bin')); // מסירים את המפתח המקומי לאחר שכל סודות legacy הומרו.
+          registrar('מפתח ההצפנה המקומי הישן הוסר לאחר ההמרה ל-DPAPI.');
+        } catch (removeError) {
+          if (removeError.code !== 'ENOENT') registrar('לא ניתן להסיר את מפתח ההצפנה הישן: ' + removeError.message);
+        }
+      }
     } catch (e) {
       registrar('לא ניתן להשלים הצפנת סודות ישנים: ' + e.message); // מתעדים כשל בלי לרשום ערכים רגישים.
     }
