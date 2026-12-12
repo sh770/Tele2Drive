@@ -101,13 +101,13 @@ function render(s) {
   $('nArq').textContent = s.stats.files.toLocaleString('en-US');
   $('nPastas').textContent = s.stats.dirs.toLocaleString('en-US');
   $('nUso').textContent = fmt(s.stats.bytes);
-  $('nModo').textContent = m ? (m.mode === 'rclone' ? 'Full' : 'Native') : '—';
+  $('nModo').textContent = m ? (m.mode === 'rclone' ? 'מלא' : 'מובנה') : '—';
   $('avisoWinfsp').classList.toggle('oculto', s.winfsp);
   if (s.channel) $('nomeCanal').textContent = s.channel.title;
   const mi = s.miniaturas;
   $('infoMiniaturas').textContent = !mi || !mi.ligado ? 'כבוי.' : !s.mounted ? 'הפעולה מתחילה כאשר הכונן מחובר.'
-    : mi.total ? `${mi.feitos.toLocaleString('en-US')} of ${mi.total.toLocaleString('en-US')} ready${mi.rodando ? ' — preparing...' : mi.feitos >= mi.total ? ' ✓' : ''}` : (mi.ativo ? 'מתחיל...' : '');
-  $('infoPrevias').textContent = s.previas ? `In use: ${fmt(s.previas.bytes)} of ${fmt(s.previas.limite)} (${s.previas.arquivos.toLocaleString('en-US')} previews)` : (s.cachePreviasMB === 0 ? 'כבוי: לא נשמר מידע בדיסק.' : '');
+    : mi.total ? `${mi.feitos.toLocaleString('he-IL')} מתוך ${mi.total.toLocaleString('he-IL')} מוכנים${mi.rodando ? ' — בהכנה...' : mi.feitos >= mi.total ? ' ✓' : ''}` : (mi.ativo ? 'מתחיל...' : '');
+  $('infoPrevias').textContent = s.previas ? `בשימוש: ${fmt(s.previas.bytes)} מתוך ${fmt(s.previas.limite)} (${s.previas.arquivos.toLocaleString('he-IL')} תמונות ממוזערות)` : (s.cachePreviasMB === 0 ? 'כבוי: לא נשמר מידע בדיסק.' : '');
   $('infoPastaCache').textContent = s.pastaCache || '';
   renderCifra(s.cifra);
   renderChave(s.apiKey);
@@ -210,7 +210,7 @@ async function carregarOpcoes() {
 }
 $('btPastaCache').onclick = async () => {
   const p = await chamar($('btPastaCache'), 'escolherPastaCache');
-  if (p) { pastaCacheEscolhida = p; $('infoPastaCache').textContent = p + '  (click Save)'; }
+  if (p) { pastaCacheEscolhida = p; $('infoPastaCache').textContent = p + '  (לחצו על שמירה)'; }
 };
 $('btPastaPadrao').onclick = () => { pastaCacheEscolhida = ''; $('infoPastaCache').textContent = 'תיקיית ברירת מחדל (לחצו על שמירה)'; };
 $('btSalvarOpc').onclick = async () => {
@@ -326,8 +326,8 @@ function renderSync(sy) {
   const st = $('syncStatus');
   if (sy.rodando) {
     const p = sy.progresso;
-    st.textContent = p ? `Syncing "${p.conversa}"... ${p.vistos} checked, ${p.novos} new` : 'הסנכרון מתבצע...';
-  } else if (sy.ultimo) st.textContent = `Last sync: ${quando(sy.ultimo)} · ${sy.marcadas} chat(s) selected`;
+    st.textContent = p ? `מסנכרן את "${p.conversa}"... נבדקו ${p.vistos}, ${p.novos} חדשים` : 'הסנכרון מתבצע...';
+  } else if (sy.ultimo) st.textContent = `סנכרון אחרון: ${quando(sy.ultimo)} · נבחרו ${sy.marcadas} שיחות`;
   else st.textContent = sy.marcadas ? `${sy.marcadas} chat(s) selected. Click Sync now.` : 'עדיין לא בוצע סנכרון. בחרו את השיחות הרצויות ולחצו על סנכרון כעת.';
   $('syncBarra').classList.toggle('oculto', !sy.rodando);
   $('btSincronizar').disabled = !!sy.rodando;
@@ -340,7 +340,7 @@ function renderSync(sy) {
     $('syncHorario').value = sy.horario;
     atualizaAgenda();
   }
-  $('syncProxima').textContent = !sy.auto ? 'הסנכרון האוטומטי כבוי.' : !sy.marcadas ? 'יש לבחור לפחות שיחה אחת כדי שהסנכרון האוטומטי יפעל.' : sy.proxima ? `Next sync: ${quando(Math.max(sy.proxima, Date.now()))}` : '';
+  $('syncProxima').textContent = !sy.auto ? 'הסנכרון האוטומטי כבוי.' : !sy.marcadas ? 'יש לבחור לפחות שיחה אחת כדי שהסנכרון האוטומטי יפעל.' : sy.proxima ? `הסנכרון הבא: ${quando(Math.max(sy.proxima, Date.now()))}` : '';
   desenharPastas(sy.pastas || []);
 }
 let pastasAssin = '';
@@ -360,7 +360,7 @@ function desenharPastas(lista) {
     if (p.off && !p.apagado) {
       const b = document.createElement('button');
       b.className = 'sec'; b.textContent = 'Bring back';
-      b.onclick = async () => { if (await chamar(b, 'reativarPasta', p.chave)) toast('Folder back in the drive. The files show up as they load.'); };
+      b.onclick = async () => { if (await chamar(b, 'reativarPasta', p.chave)) toast('התיקייה הוחזרה לכונן. הקבצים יופיעו עם טעינתם.'); };
       row.appendChild(b);
     }
     if (p.off || p.apagado) {
@@ -419,7 +419,7 @@ $('btSalvarAgenda').onclick = async () => {
 $('btSincronizar').onclick = async () => {
   if (conversas && !(await chamar($('btSincronizar'), 'salvarSync', { conversas: escolha() }))) return;
   if (conversas && !conversas.some((c) => c.on)) return toast('יש לבחור לפחות שיחה אחת.', true);
-  if (await chamar($('btSincronizar'), 'sincronizar')) toast('Syncing... the files show up in the Telegram folder of the drive.');
+  if (await chamar($('btSincronizar'), 'sincronizar')) toast('הסנכרון מתבצע... הקבצים יופיעו בתיקיית Telegram שבכונן.');
 };
 $('btBuscar').onclick = async () => {
   const r = await chamar($('btBuscar'), 'buscarMudancas');
