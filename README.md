@@ -78,7 +78,7 @@ Tele2Drive יוצרת כונן וירטואלי ב-Windows, שמציג את הק
 git clone https://github.com/sh770/Tele2Drive.git
 cd Tele2Drive
 npm install
-build\\download-vendor.bat
+npm run vendor:download
 npm run vendor:verify
 npm test
 ```
