@@ -4,6 +4,15 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+function Get-Sha256Hex {
+    param([string]$Path)
+    $stream = [System.IO.File]::OpenRead($Path)
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try { return [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-', '').ToLowerInvariant() }
+    finally { $sha.Dispose(); $stream.Dispose() }
+}
+
+
 # טוענים את רשימת הרכיבים המאושרת.
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $manifest = Get-Content -LiteralPath (Join-Path $repoRoot 'src/vendor-integrity.json') -Raw | ConvertFrom-Json
@@ -17,13 +26,13 @@ foreach ($file in @($rclonePath, $winfspPath)) {
 }
 
 # בודקים את שלמות rclone מול ה-Hash שנקבע בקוד.
-$rcloneHash = (Get-FileHash -LiteralPath $rclonePath -Algorithm SHA256).Hash.ToLowerInvariant()
+$rcloneHash = (Get-Sha256Hex -Path $rclonePath)
 if ($rcloneHash -ne $manifest.rcloneSha256) { throw "rclone.exe SHA-256 mismatch: $rcloneHash" }
 $rcloneSignature = Get-AuthenticodeSignature -LiteralPath $rclonePath
 if ($rcloneSignature.Status -notin @('Valid', 'NotSigned')) { throw "rclone.exe signature check failed: $($rcloneSignature.Status)" }
 
 # בודקים את שלמות מתקין WinFsp ואת זהות החותם.
-$winfspHash = (Get-FileHash -LiteralPath $winfspPath -Algorithm SHA256).Hash.ToLowerInvariant()
+$winfspHash = (Get-Sha256Hex -Path $winfspPath)
 if ($winfspHash -ne $manifest.winfspMsiSha256) { throw "WinFsp MSI SHA-256 mismatch: $winfspHash" }
 $winfspSignature = Get-AuthenticodeSignature -LiteralPath $winfspPath
 if ($winfspSignature.Status -ne 'Valid') { throw "WinFsp MSI signature is not valid: $($winfspSignature.Status)" }
