@@ -11,6 +11,7 @@ const main = read('main.js'); // תהליך Electron הראשי.
 const preload = read('preload.js'); // גשר IPC.
 const html = read('renderer/index.html'); // מסמך הממשק.
 const app = read('renderer/app.js'); // קוד ממשק המשתמש.
+const mount = read('src/mount.js'); // תהליך חיבור הכונן.
 
 assert.match(main, /contextIsolation:\s*true/); // מחייבים בידוד הקשר.
 assert.match(main, /nodeIntegration:\s*false/); // מונעים גישת Node מתוך renderer.
@@ -23,6 +24,8 @@ assert.match(main, /isAllowedExternalUrl\(url\)/); // קישורים חיצונ�
 assert.match(main, /will-redirect/); // הפניות בתוך החלון חסומות.
 assert.match(main, /await verifyWinFsp\(winfspMsi\)/); // MSI נבדק לפני הרצה מתוך האפליקציה.
 assert.match(main, /JSON\.stringify\(String\(process\.env\.TELEDISCO_SHOT_TAB\)\)/); // ערך בדיקת צילום מקודד לפני הזרקה ל-JavaScript.
+assert.match(mount, /RCLONE_WEBDAV_BEARER_TOKEN:\s*token/); // מעבירים את סיסמת ה-WebDAV בסביבת התהליך.
+assert.ok(!mount.includes('--webdav-bearer-token=')); // מונעים חשיפת ה-token בשורת הפקודה של rclone.
 
 assert.match(html, /object-src 'none'/); // חוסמים תוספים ואובייקטים.
 assert.match(html, /base-uri 'none'/); // מונעים שינוי כתובת בסיס.
