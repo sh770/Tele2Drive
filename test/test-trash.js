@@ -112,6 +112,7 @@ const encodePath = (value) => value.split('/').map((part) => encodeURIComponent(
     console.log('PASS: recycle-bin move, restore, permanent delete, shared-message safety, and folder-channel hooks');
   } finally {
     await server.close(); // סוגרים את שרת הבדיקה.
+    if (index._saveTimer) clearTimeout(index._saveTimer); // מבטלים שמירה מושהית לפני מחיקת התיקייה הזמנית.
     fs.rmSync(tmp, { recursive: true, force: true }); // מוחקים את סביבת הבדיקה.
   }
 })().catch((error) => { console.error('FAIL:', error); process.exitCode = 1; }); // מדווחים כשל לבדיקה.
