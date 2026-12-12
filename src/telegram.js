@@ -298,7 +298,7 @@ class TelegramStorage {
         }
         await Promise.all([...voando]).catch(() => {});
         if (erro) throw erro;
-        if (conhecido && recebido !== tamanho) throw new Error(`Incomplete upload (${recebido} of ${tamanho} bytes)`);
+        if (conhecido && recebido !== tamanho) throw new Error(`העלאה לא מלאה (${recebido} מתוך ${tamanho} בתים)`);
         const partes = Math.max(idx, 1);
         if (!recebido) throw new Error('לא ניתן לשלוח קבצים ריקים ל־Telegram');
         const arq = grande ? new Api.InputFileBig({ id: fileId, parts: partes, name: nome }) : new Api.InputFile({ id: fileId, parts: partes, name: nome, md5Checksum: '' });
@@ -318,7 +318,7 @@ class TelegramStorage {
   /** Decifra (se o arquivo foi enviado com criptografia) um trecho lido no byte 'offset'. */
   _abrir(part, offset, buf) {
     if (!part || typeof part !== 'object' || !part.cx) return buf;
-    if (!this.chave) throw Object.assign(new Error('This file is encrypted. Enter the encryption password in Options to open it.'), { code: 'EACCES' });
+    if (!this.chave) throw Object.assign(new Error('קובץ זה מוצפן. הזינו את סיסמת ההצפנה בהגדרות כדי לפתוח אותו.'), { code: 'EACCES' });
     return aplicarCTR(this.chave, part.cx, offset, buf);
   }
 
@@ -414,7 +414,7 @@ class TelegramStorage {
     if (!fresh && c && Date.now() - c.at < 30 * 60 * 1000) return c.msg;
     const [msg] = await this.client.getMessages(this._peerDe(ref), { ids: [msgId] });
     if (!msg || !msg.media || !(msg.media.document || msg.media.photo)) {
-      throw Object.assign(new Error(`Message ${msgId} not found (was it deleted on Telegram?)`), { code: 'ENOENT' });
+      throw Object.assign(new Error(`ההודעה ${msgId} לא נמצאה (האם נמחקה ב־Telegram?)`), { code: 'ENOENT' });
     }
     this._msgCache.set(ck, { msg, at: Date.now() });
     return msg;
@@ -707,7 +707,7 @@ function infoMidia(msg, { incluirCurtos = false } = {}) {
 async function validarChave(apiId, apiHash) {
   const id = Number(String(apiId || '').trim());
   const hash = String(apiHash || '').trim().toLowerCase();
-  if (!Number.isInteger(id) || id <= 0) throw new Error('api_id must be a number.');
+  if (!Number.isInteger(id) || id <= 0) throw new Error('api_id חייב להיות מספר.');
   if (!/^[0-9a-f]{32}$/.test(hash)) throw new Error('api_hash חייב להכיל 32 תווים הקסדצימליים (0–9, a–f).');
   const c = new TelegramClient(new StringSession(''), id, hash, {
     connectionRetries: 1, autoReconnect: false, deviceModel: 'Tele2Drive', appVersion: '0.11.1', systemVersion: 'Windows',
