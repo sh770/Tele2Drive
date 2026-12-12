@@ -60,6 +60,16 @@ const encodePath = (value) => value.split('/').map((part) => encodeURIComponent(
     assert.strictEqual(deleted.length, 0); // הודעת Telegram נשמרה.
     assert.strictEqual(moved.length, 0); // שחזור לנתיב המקורי אינו מפעיל העברת ערוץ מיותרת.
 
+    index.putFile('/Docs/collision.txt', { size: 3, parts: [{ msgId: 606, size: 3, dono: true }] }); // מוסיפים קובץ לצורך בדיקת התנגשות בשחזור.
+    response = await request('DELETE', '/Docs/collision.txt'); // מעבירים את הקובץ לסל.
+    assert.strictEqual(response.status, 204); // ההעברה הצליחה.
+    const collisionTrash = [...index.nodes.values()].find((node) => node.type === 'file' && node.trashOriginalPath === '/Docs/collision.txt'); // מאתרים את הגרסה שבסל.
+    index.putFile('/Docs/collision.txt', { size: 4, parts: [{ msgId: 607, size: 4, dono: true }] }); // יוצרים קובץ חדש באותו נתיב.
+    response = await request('MOVE', collisionTrash.path, '/Docs/collision.txt', 'T'); // מנסים לשחזר תוך בקשת דריסה מפורשת.
+    assert.strictEqual(response.status, 412); // סל המחזור מונע דריסה גם כשהלקוח מבקש זאת.
+    assert.strictEqual(index.get('/Docs/collision.txt').parts[0].msgId, 607); // הקובץ החדש נשאר ללא שינוי.
+    assert.ok(index.get(collisionTrash.path)); // הגרסה שבסל נשארת זמינה לשחזור מאוחר יותר.
+
     index.putFile('/Docs/permanent.txt', { size: 4, parts: [{ msgId: 202, size: 4, dono: true }] }); // מוסיפים קובץ למחיקה סופית.
     response = await request('DELETE', '/Docs/permanent.txt'); // מעבירים אותו תחילה לסל.
     assert.strictEqual(response.status, 204); // ההעברה הצליחה.
