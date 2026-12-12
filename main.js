@@ -3,6 +3,7 @@ const { app, BrowserWindow, ipcMain, Tray, Menu, shell, safeStorage, nativeImage
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url'); // יצירת כתובת מקומית מדויקת לאימות מקור IPC.
+const { verifyWinFsp } = require('./src/vendor-verify'); // אימות MSI לפני הפעלת מתקין WinFsp.
 const { Engine } = require('./src/engine');
 const { validarChave } = require('./src/telegram');
 const { spawn } = require('child_process');
@@ -170,22 +171,30 @@ function updateTray(state) {
 // ---------- WinFsp (vem junto no app): sem ele a unidade fica limitada a arquivos de 50 MB ----------
 let instalandoWinfsp = null;
 function instalarWinfsp() {
-  if (winfspInstalled()) return Promise.resolve(true);
-  if (!fs.existsSync(winfspMsi)) return Promise.resolve(false);
-  if (instalandoWinfsp) return instalandoWinfsp;
-  engine.log('מתקין את WinFsp (רכיב הכונן). אשרו את ההודעה של Windows...');
-  instalandoWinfsp = new Promise((resolve) => {
-    const p = spawn(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'msiexec.exe'), ['/i', winfspMsi, '/passive', '/norestart'], { windowsHide: false });
-    p.on('error', () => resolve(-1));
-    p.on('exit', (code) => resolve(code));
-  }).then((code) => {
-    const ok = winfspInstalled();
-    engine.log(ok ? 'WinFsp הותקן: אין מגבלת גודל לקבצים בכונן.' : `התקנת WinFsp נכשלה (קוד ${code}). הכונן יפעל במצב מוגבל.`);
-    instalandoWinfsp = null;
-    engine._emit();
-    return ok;
-  });
-  return instalandoWinfsp;
+  if (winfspInstalled()) return Promise.resolve(true); // אם WinFsp כבר מותקן אין צורך להפעיל מתקין.
+  if (!fs.existsSync(winfspMsi)) return Promise.resolve(false); // בלי קובץ התקנה עוברים למצב המוגבל.
+  if (instalandoWinfsp) return instalandoWinfsp; // מונעים הפעלה מקבילה של שני מתקינים.
+  instalandoWinfsp = (async () => {
+    try {
+      await verifyWinFsp(winfspMsi); // מאמתים את ה-Hash לפני הרצת MSI.
+      engine.log('מתקין את WinFsp (רכיב הכונן). אשרו את ההודעה של Windows...');
+      const code = await new Promise((resolve) => {
+        const p = spawn(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'msiexec.exe'), ['/i', winfspMsi, '/passive', '/norestart'], { windowsHide: false }); // מפעילים רק את קובץ ה-MSI המאומת.
+        p.on('error', () => resolve(-1)); // מתעדים כשל בהפעלת msiexec.
+        p.on('exit', resolve); // ממתינים לסיום המתקין.
+      });
+      const ok = winfspInstalled(); // בודקים בפועל אם WinFsp הותקן.
+      engine.log(ok ? 'WinFsp הותקן: אין מגבלת גודל לקבצים בכונן.' : `התקנת WinFsp נכשלה (קוד ${code}). הכונן יפעל במצב מוגבל.`);
+      return ok; // מחזירים את מצב ההתקנה.
+    } catch (e) {
+      engine.log('אימות WinFsp נכשל; המתקין לא הופעל: ' + e.message); // לא מריצים MSI שלא עבר אימות.
+      return false; // ממשיכים במצב Windows המוגבל.
+    } finally {
+      instalandoWinfsp = null; // מאפשרים ניסיון חדש בעתיד.
+      if (engine) engine._emit(); // מעדכנים את הממשק.
+    }
+  })();
+  return instalandoWinfsp; // מחזירים את תוצאת ההתקנה המשותפת.
 }
 
 async function doMount(letter) {
