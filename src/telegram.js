@@ -1,5 +1,5 @@
 'use strict';
-// Conexão com o Telegram (MTProto via GramJS, a mesma base do TeleDrive).
+// תקשורת MTProto עם Telegram באמצעות ספריית Teleproto.
 // Login com a conta do usuário, canal privado como "disco", envio/leitura por partes.
 const fs = require('fs');
 const path = require('path');
