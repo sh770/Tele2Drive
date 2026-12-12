@@ -6,7 +6,8 @@ param(
 $ErrorActionPreference = 'Stop'
 
 # קוראים את נתוני האימות מתוך המניפסט שנארז עם התוכנה.
-$manifestPath = Join-Path $PSScriptRoot 'vendor-integrity.json'
+$manifestPath = Join-Path $PSScriptRoot 'vendor-integrity.json' # במתקין המניפסט נמצא לצד הסקריפט.
+if (-not (Test-Path -LiteralPath $manifestPath)) { $manifestPath = Join-Path (Split-Path -Parent $PSScriptRoot) 'src/vendor-integrity.json' } # בבדיקת פיתוח משתמשים במניפסט שבתיקיית המקור.
 $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
 
 # מוודאים שהקובץ קיים ושה-Hash שלו תואם לגרסה המאושרת.
