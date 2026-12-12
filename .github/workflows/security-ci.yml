@@ -1,0 +1,40 @@
+name: Security hardening checks
+
+on:
+  push:
+    branches:
+      - security-hardening
+  pull_request:
+    branches:
+      - hebrew
+
+jobs:
+  windows-tests:
+    runs-on: windows-latest
+    steps:
+      - name: Get source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Check JavaScript syntax
+        shell: pwsh
+        run: |
+          $paths = @('main.js', 'preload.js', 'src', 'test', 'renderer', 'build')
+          $files = foreach ($path in $paths) {
+            if (Test-Path $path -PathType Leaf) {
+              Get-Item $path
+            } elseif (Test-Path $path -PathType Container) {
+              Get-ChildItem $path -Recurse -File -Filter '*.js'
+            }
+          }
+          foreach ($file in $files) {
+            node --check $file.FullName
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+      - name: Run automated tests
+        run: npm test
