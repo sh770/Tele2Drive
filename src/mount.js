@@ -5,8 +5,7 @@
 const { spawn, execFile } = require('child_process');
 const fs = require('fs');
 const path = require('path');
-const crypto = require('crypto'); // חישוב Hash לבדיקת שלמות קובץ ההפעלה.
-const vendorIntegrity = require('./vendor-integrity.json'); // ערכי האימות של רכיבי התמיכה.
+const { verifyRclone } = require('./vendor-verify'); // אימות Hash של קובץ rclone לפני הרצה.
 
 function winfspInstalled() {
   const candidates = [
@@ -82,16 +81,7 @@ class Mounter {
   hasRclone() { return fs.existsSync(this.rclonePath); }
 
   async _verifyRclone() {
-    const hash = crypto.createHash('sha256'); // יוצרים מחשב Hash לזרם הקובץ.
-    await new Promise((resolve, reject) => {
-      const stream = fs.createReadStream(this.rclonePath); // קוראים את הקובץ בלי לטעון אותו כולו לזיכרון.
-      stream.on('data', (chunk) => hash.update(chunk)); // מעדכנים את ה-Hash בכל מקטע.
-      stream.on('error', reject); // עוצרים אם לא ניתן לקרוא את הקובץ.
-      stream.on('end', resolve); // מסיימים לאחר קריאת כל הבתים.
-    });
-    const actual = hash.digest('hex'); // מפיקים את ערך SHA-256.
-    if (actual !== vendorIntegrity.rcloneSha256) throw new Error('קובץ rclone.exe אינו תואם לגרסה המאומתת. ההפעלה נחסמה מטעמי אבטחה.');
-    return actual; // מחזירים את ה-Hash שאומת.
+    return verifyRclone(this.rclonePath); // מאמתים את הקובץ מול ה-Hash המקובע.
   }
 
   async mount({ letter, port, token, label, cacheSizeGB, comCache }) {
