@@ -359,6 +359,7 @@ class DriveServer {
   async _delete(req, res, p) {
     const trash = this.index.trashPath(); // בודקים אם סל המחזור כבר הוגדר.
     if (keyOf(p) === '/' || (trash && keyOf(p) === keyOf(trash))) throw Object.assign(new Error('לא ניתן למחוק את תיקיית השורש או את סל המחזור עצמו.'), { code: 'EPERM' }); // מגינים על תיקיות הבסיס.
+    if (!this.index.get(p)) throw Object.assign(new Error('הפריט אינו קיים.'), { code: 'ENOENT' }); // לא יוצרים סל מחזור עבור בקשת מחיקה לא תקינה.
     if (this.index.isTrashPath(p)) {
       this._trashOriginalFolders(p); // מעדכנים ערוצים של תיקיות שנמחקות לצמיתות.
       const removed = this.index.remove(p); // מחיקה מתוך הסל היא מחיקה סופית מהאינדקס.
@@ -396,7 +397,7 @@ class DriveServer {
     const sourceInTrash = this.index.isTrashPath(p); // בודקים אם המקור בסל.
     const destinationInTrash = this.index.isTrashPath(dest); // בודקים אם היעד בסל.
     const trashRoot = this.index.trashPath(); // נתיב תיקיית הסל.
-    if (trashRoot && (keyOf(p) === keyOf(trashRoot) || keyOf(dest) === keyOf(trashRoot))) throw Object.assign(new Error('לא ניתן להעביר או להעתיק את תיקיית סל המחזור עצמה.'), { code: 'EPERM' }); // מגינים על תיקיית הסל.
+    if (keyOf(p) === '/' || (trashRoot && (keyOf(p) === keyOf(trashRoot) || keyOf(dest) === keyOf(trashRoot)))) throw Object.assign(new Error('לא ניתן להעביר או להעתיק את תיקיית השורש או את סל המחזור עצמו.'), { code: 'EPERM' }); // מגינים על תיקיות הבסיס.
     const sourceNode = this.index.get(p); // שומרים הפניה לרשומת המקור לפני שינוי הנתיב.
     const originalPath = sourceNode && sourceNode.trashOriginalPath ? sourceNode.trashOriginalPath : p; // שומרים את הנתיב המקורי לצורך שחזור ערוץ.
     const requestedOverwrite = (req.headers.overwrite || 'T').toUpperCase() !== 'F'; // קוראים את מדיניות ההחלפה של הלקוח.
