@@ -86,7 +86,7 @@ jobs:
       - name: Build Windows installer and portable package
         run: npm run dist:public
       - name: Build unpacked Windows package for inspection
-        run: npx electron-builder --win --dir --config build/public.config.js
+        run: npx electron-builder --win --dir --publish never --config build/public.config.js
       - name: Verify packaged support binaries
         shell: pwsh
         run: ./build/verify-vendor.ps1 -VendorDir ./dist-public/win-unpacked/resources/vendor
