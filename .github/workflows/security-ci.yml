@@ -70,6 +70,8 @@ jobs:
           }
       - name: Run automated tests
         run: npm run test:ci
+      - name: Verify renderer login flow in Electron
+        run: node_modules/electron/dist/electron.exe build/verify-login-flow.js
       - name: Download and verify official support binaries
         shell: pwsh
         run: ./build/download-vendor.ps1
