@@ -21,6 +21,8 @@ jobs:
           cache: npm
       - name: Install locked dependencies
         run: npm ci
+      - name: Download Electron runtime
+        run: node node_modules/electron/install.js
       - name: Check JavaScript syntax
         shell: pwsh
         run: |
