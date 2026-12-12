@@ -38,6 +38,10 @@ try {
   assert.throws(() => noDpapi.encrypt('new-api-hash', 'apiHash'), /DPAPI אינו זמין/); // גם סוד חדש אחר נחסם.
 
   const withDpapi = new SecretStore({ dataDir: tmp, safeStorage: available }); // מנהל עם DPAPI מדומה.
+  assert.strictEqual(withDpapi.decrypt(legacy, 'session'), plain); // מפענחים סוד שנשמר בפורמט הישן.
+  const migratedLegacy = withDpapi.encrypt(plain, 'session'); // שומרים מחדש את הסוד בפורמט DPAPI.
+  assert.ok(!migratedLegacy.startsWith('l1:')); // מוודאים שהשמירה החדשה אינה משתמשת במפתח המקומי הישן.
+  assert.strictEqual(withDpapi.decrypt(migratedLegacy, 'session'), plain); // בודקים שהסוד שהומר עדיין נפתח.
   const protectedValue = withDpapi.encrypt(plain, 'session'); // מצפינים ערך חדש.
   assert.ok(!protectedValue.includes(plain)); // מוודאים שהטקסט הגלוי אינו בקובץ.
   assert.strictEqual(withDpapi.decrypt(protectedValue, 'session'), plain); // מוודאים round-trip.
