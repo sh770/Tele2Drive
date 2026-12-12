@@ -67,7 +67,7 @@
   "dependencies": {
     "big-integer": "^1.6.52",
     "qrcode": "^1.5.4",
-    "telegram": "^2.26.22"
+    "teleproto": "1.236.0"
   },
   "devDependencies": {
     "electron": "^45.5.0",
