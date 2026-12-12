@@ -27,6 +27,7 @@ assert.match(main, /await verifyWinFsp\(winfspMsi\)/); // MSI נבדק לפני 
 assert.match(main, /if \(dpapiAvailable\) precisaMigrar = true/); // סודות legacy גלויים מוצפנים מיד כש-DPAPI זמין.
 assert.match(main, /startsWith\('l1:'\) && dpapiAvailable/); // גם הצפנה ישנה עם מפתח מקומי מומרת ל-DPAPI.
 assert.match(main, /saveConfig\(cfg\)/); // קובץ ההגדרות והגיבוי נשמרים לאחר ההצפנה.
+assert.match(main, /fs\.unlinkSync\(path\.join\(dataDir, 'chave-local\.bin'\)\)/); // מפתח legacy מוסר לאחר המרה מוצלחת.
 assert.match(main, /JSON\.stringify\(String\(process\.env\.TELEDISCO_SHOT_TAB\)\)/); // ערך בדיקת צילום מקודד לפני הזרקה ל-JavaScript.
 assert.match(mount, /RCLONE_WEBDAV_BEARER_TOKEN:\s*token/); // מעבירים את סיסמת ה-WebDAV בסביבת התהליך.
 assert.ok(!mount.includes('--webdav-bearer-token=')); // מונעים חשיפת ה-token בשורת הפקודה של rclone.
