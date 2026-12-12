@@ -401,7 +401,7 @@ class DriveServer {
     const sourceNode = this.index.get(p); // שומרים הפניה לרשומת המקור לפני שינוי הנתיב.
     const originalPath = sourceNode && sourceNode.trashOriginalPath ? sourceNode.trashOriginalPath : p; // שומרים את הנתיב המקורי לצורך שחזור ערוץ.
     const requestedOverwrite = (req.headers.overwrite || 'T').toUpperCase() !== 'F'; // קוראים את מדיניות ההחלפה של הלקוח.
-    const overwrite = sourceInTrash && !destinationInTrash ? false : requestedOverwrite; // שחזור אינו דורס קובץ קיים.
+    const overwrite = sourceInTrash || destinationInTrash ? false : requestedOverwrite; // פעולות בסל אינן דורסות פריטים קיימים.
     const existed = !!this.index.get(dest); // בודקים אם היעד כבר קיים.
     const copy = req.method === 'COPY'; // מזהים אם הפעולה היא העתקה.
     const removed = copy ? this.index.copy(p, dest, overwrite) : this.index.move(p, dest, overwrite); // מעדכנים את האינדקס.
