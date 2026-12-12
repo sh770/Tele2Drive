@@ -57,7 +57,7 @@ class DriveServer {
   _fail(res, e) {
     const map = { ENOENT: 404, EEXIST: 412, EISDIR: 405, ENOTDIR: 409, EPERM: 403, EACCES: 403, EINVAL: 400 };
     const code = map[e.code] || 500;
-    if (code === 500) this.log('Error:', e.stack || e.message);
+    if (code === 500) this.log('שגיאה:', e.stack || e.message);
     if (!res.headersSent) { res.writeHead(code, { 'Content-Type': 'text/plain; charset=utf-8' }); }
     res.end(String(e.message || e));
   }
@@ -176,7 +176,7 @@ class DriveServer {
       }
     }
     if ((node.parts || []).some((x) => x.cx) && this.ganchos.podeAbrirCifrado && !this.ganchos.podeAbrirCifrado()) {
-      this.log('Encrypted file without the password on this PC:', node.path, '(enter the password in Options > Encryption)');
+      this.log('קובץ מוצפן ללא סיסמה במחשב זה:', node.path, '(הזינו את הסיסמה בהגדרות ← הצפנת קבצים)');
       res.writeHead(403); return res.end('קובץ מוצפן: סיסמת ההצפנה חסרה במחשב זה');
     }
     const ext = path.extname(node.path).toLowerCase();
@@ -218,7 +218,7 @@ class DriveServer {
         try {
           const manter = this.ganchos.antesDeApagar ? this.ganchos.antesDeApagar(node.path) : false;
           const removed = this.index.remove(node.path);
-          this.log(`Removed missing file from index (deleted on Telegram): ${node.path}`);
+          this.log(`הוסר מהאינדקס קובץ חסר (נמחק ב־Telegram): ${node.path}`);
           if (!manter && removed.length > 1) this._deleteOrphans(removed).catch(() => {});
         } catch {}
       }
@@ -284,7 +284,7 @@ class DriveServer {
       if (fim || req.aborted) throw new Error('ההעלאה בוטלה');
       if (envio && noEnvio > 0) await fechar();
       const recebido = parts.reduce((a, x) => a + x.size, 0);
-      if (total !== null && recebido !== total) throw new Error(`Incomplete upload (${recebido} of ${total} bytes)`);
+      if (total !== null && recebido !== total) throw new Error(`העלאה לא מלאה (${recebido} מתוך ${total} בתים)`);
     } catch (e) {
       if (envio) envio.cancelar();
       // desfaz o que já subiu
