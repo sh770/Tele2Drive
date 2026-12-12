@@ -2,7 +2,6 @@
 const { app, BrowserWindow, ipcMain, Tray, Menu, shell, safeStorage, nativeImage, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
-const crypto = require('crypto');
 const { Engine } = require('./src/engine');
 const { validarChave } = require('./src/telegram');
 const { spawn } = require('child_process');
