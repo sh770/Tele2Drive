@@ -8,6 +8,7 @@ const { validarChave } = require('./src/telegram');
 const { spawn } = require('child_process');
 const { winfspInstalled } = require('./src/mount');
 const atualizacao = require('./src/atualizacao');
+const { SecretStore } = require('./src/secret-store'); // אחסון סודות באמצעות DPAPI.
 
 // The public build ships without an app key, so it keeps its own data folder: it can sit next
 // to the personal build without sharing settings, login or index. This must run BEFORE the
@@ -26,80 +27,70 @@ const rclonePath = app.isPackaged ? path.join(process.resourcesPath, 'vendor', '
 const iconPath = path.join(__dirname, 'assets', 'icon.ico');
 const winfspMsi = app.isPackaged ? path.join(process.resourcesPath, 'vendor', 'winfsp.msi') : path.join(__dirname, 'vendor', 'winfsp.msi');
 
-// ---------- Config com segredos cifrados (safeStorage / DPAPI do Windows) ----------
-// Login salvo à prova de falhas:
-//  - segredos cifrados pelo Windows (DPAPI, só este usuário deste PC abre);
-//  - se o DPAPI não estiver disponível, cifra com uma chave local (AES-256-GCM) em vez de texto puro;
-//  - se a decifragem falhar uma vez, o valor original é mantido no arquivo (o login não se perde);
-//  - cópia de segurança (config.json.bak) usada se o config.json corromper (ex.: queda de energia).
-const SECRET_KEYS = ['apiHash', 'session', 'chaveCifra'];
-const naoLidos = {}; // segredos que não consegui decifrar: preservados como estavam
-// Registro em arquivo (dados\registro.log) — ajuda a entender problemas sem precisar de console.
+// ---------- Config עם סודות מוצפנים באמצעות Windows DPAPI ----------
+// סודות חדשים נשמרים רק באמצעות Electron SafeStorage; אין יצירת מפתח לצד הנתונים.
+const SECRET_KEYS = ['apiHash', 'session', 'chaveCifra']; // שדות שמכילים מידע רגיש.
+const naoLidos = {}; // סודות שלא ניתן לפענח נשמרים כפי שהם כדי למנוע אובדן מידע.
+const secretStore = new SecretStore({ dataDir, safeStorage }); // מנהל הסודות המשותף לתהליך הראשי.
+// קובץ היומן נשאר בתיקיית הנתונים לצורכי אבחון.
 const arqRegistro = path.join(dataDir, 'registro.log');
 function registrar(line) {
   try {
-    const st = fs.statSync(arqRegistro);
-    if (st.size > 1024 * 1024) fs.renameSync(arqRegistro, arqRegistro + '.1');
+    const st = fs.statSync(arqRegistro); // בודקים את גודל היומן הקיים.
+    if (st.size > 1024 * 1024) fs.renameSync(arqRegistro, arqRegistro + '.1'); // מסובבים יומן גדול.
   } catch {}
-  try { fs.appendFileSync(arqRegistro, line + '\r\n'); } catch {}
-}
-
-function chaveLocal() {
-  const p = path.join(dataDir, 'chave-local.bin');
-  try { const k = fs.readFileSync(p); if (k.length === 32) return k; } catch {}
-  const k = crypto.randomBytes(32);
-  fs.writeFileSync(p, k);
-  return k;
-}
-function cifrarSegredo(v) {
-  if (safeStorage.isEncryptionAvailable()) return safeStorage.encryptString(v).toString('base64');
-  const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', chaveLocal(), iv);
-  const d = Buffer.concat([c.update(v, 'utf8'), c.final()]);
-  return 'l1:' + Buffer.concat([iv, c.getAuthTag(), d]).toString('base64');
-}
-function decifrarSegredo(enc) {
-  if (enc.startsWith('l1:')) {
-    const b = Buffer.from(enc.slice(3), 'base64');
-    const d = crypto.createDecipheriv('aes-256-gcm', chaveLocal(), b.subarray(0, 12));
-    d.setAuthTag(b.subarray(12, 28));
-    return Buffer.concat([d.update(b.subarray(28)), d.final()]).toString('utf8');
-  }
-  return safeStorage.decryptString(Buffer.from(enc, 'base64'));
+  try { fs.appendFileSync(arqRegistro, line + '\r\n'); } catch {} // רושמים הודעה בלי להפיל את התוכנה.
 }
 
 function lerArquivoConfig() {
   for (const f of [configFile, configFile + '.bak']) {
-    try { const j = JSON.parse(fs.readFileSync(f, 'utf8')); if (f !== configFile) registrar('config.json אינו קריא: נעשה שימוש בעותק הגיבוי'); return j; }
-    catch (e) { if (e.code !== 'ENOENT') registrar(`${path.basename(f)} אינו קריא: ${e.message}`); }
+    try {
+      const j = JSON.parse(fs.readFileSync(f, 'utf8')); // מנסים לקרוא את קובץ ההגדרות.
+      if (f !== configFile) registrar('config.json אינו קריא: נעשה שימוש בעותק הגיבוי'); // מתעדים שימוש בגיבוי.
+      return j; // מחזירים את ההגדרות התקינות הראשונות.
+    } catch (e) {
+      if (e.code !== 'ENOENT') registrar(`${path.basename(f)} אינו קריא: ${e.message}`); // מתעדים קובץ פגום.
+    }
   }
-  return {};
+  return {}; // מתחילים עם הגדרות ריקות רק אם אין קובץ תקין.
 }
 
 function loadConfig() {
-  const raw = lerArquivoConfig();
-  const cfg = { ...raw };
-  registrar(`--- הפעלה v${app.getVersion()} (${app.isPackaged ? 'מותקן' : 'פיתוח'}) נתונים=${dataDir} הצפנה=${safeStorage.isEncryptionAvailable()}`);
+  const raw = lerArquivoConfig(); // קוראים את ההגדרות הגולמיות מהדיסק.
+  const cfg = { ...raw }; // יוצרים עותק עבודה.
+  registrar(`--- הפעלה v${app.getVersion()} (${app.isPackaged ? 'מותקן' : 'פיתוח'}) נתונים=${dataDir} הצפנה=${safeStorage.isEncryptionAvailable()}`); // מתעדים זמינות DPAPI.
   for (const k of SECRET_KEYS) {
     if (raw[k + 'Enc']) {
-      try { cfg[k] = decifrarSegredo(raw[k + 'Enc']); registrar(`${k}: נקרא (${cfg[k].length})`); }
-      catch (e) { cfg[k] = ''; naoLidos[k] = raw[k + 'Enc']; registrar(`${k}: הפענוח נכשל (הערך נשמר בקובץ): ${e.message}`); }
-      delete cfg[k + 'Enc'];
-    } else if (raw[k]) registrar(`${k}: טקסט גלוי (יוצפן)`);
+      try {
+        cfg[k] = secretStore.decrypt(raw[k + 'Enc'], k); // מפענחים DPAPI או פורמט legacy קיים.
+        registrar(`${k}: נקרא (${cfg[k].length})`); // מתעדים קריאה בלי לרשום את הסוד.
+      } catch (e) {
+        cfg[k] = ''; // לא משתמשים בסוד שלא הצלחנו לפענח.
+        naoLidos[k] = raw[k + 'Enc']; // שומרים את הערך המוצפן כדי לא למחוק אותו.
+        registrar(`${k}: הפענוח נכשל (הערך נשמר בקובץ): ${e.message}`); // מתעדים את סיבת הכשל.
+      }
+      delete cfg[k + 'Enc']; // שומרים במבנה העבודה רק את הערך המפוענח.
+    } else if (raw[k]) registrar(`${k}: טקסט גלוי (יוצפן בשמירה הבאה)`); // מזהירים על הגדרה ישנה שאינה מוצפנת.
   }
-  return cfg;
+  return cfg; // מחזירים הגדרות לשימוש המנוע.
 }
+
 function saveConfig(cfg) {
-  const out = { ...cfg };
+  const out = { ...cfg }; // יוצרים אובייקט שמיועד לדיסק.
   for (const k of SECRET_KEYS) {
-    if (out[k]) { out[k + 'Enc'] = cifrarSegredo(out[k]); delete naoLidos[k]; }
-    else if (naoLidos[k]) out[k + 'Enc'] = naoLidos[k]; // não apaga o que não consegui ler
-    delete out[k];
+    if (out[k]) {
+      out[k + 'Enc'] = secretStore.encrypt(out[k], k); // מצפינים סוד רק באמצעות DPAPI או משמרים ערך legacy ללא שינוי.
+      delete naoLidos[k]; // הסוד נשמר בהצלחה ולכן אין צורך לשמר ערך קודם.
+    } else if (naoLidos[k]) {
+      out[k + 'Enc'] = naoLidos[k]; // שומרים ciphertext שלא ניתן לפענח כדי למנוע אובדן חשבון.
+    }
+    delete out[k]; // לעולם לא כותבים את הסוד הגלוי לקובץ.
   }
-  const txt = JSON.stringify(out, null, 2);
-  const tmp = configFile + '.tmp';
-  fs.writeFileSync(tmp, txt);
-  fs.renameSync(tmp, configFile);
-  try { fs.writeFileSync(configFile + '.bak', txt); } catch {}
+  const txt = JSON.stringify(out, null, 2); // ממירים את ההגדרות ל-JSON.
+  const tmp = configFile + '.tmp'; // כותבים קודם לקובץ זמני.
+  fs.writeFileSync(tmp, txt); // שומרים את הנתונים החדשים.
+  fs.renameSync(tmp, configFile); // מחליפים את הקובץ באופן אטומי ככל האפשר.
+  try { fs.writeFileSync(configFile + '.bak', txt); } catch {} // מעדכנים גם עותק גיבוי.
 }
 
 let win = null;
