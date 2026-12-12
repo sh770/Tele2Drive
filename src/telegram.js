@@ -4,10 +4,10 @@
 const fs = require('fs');
 const path = require('path');
 const bigInt = require('big-integer');
-const { TelegramClient, Api } = require('telegram');
-const { StringSession } = require('telegram/sessions');
-const { CustomFile } = require('telegram/client/uploads');
-const { computeCheck } = require('telegram/Password');
+const { TelegramClient, Api, password } = require('teleproto'); // לקוח MTProto והגדרות Telegram.
+const { StringSession } = require('teleproto/sessions'); // טעינת Session קיים.
+const { CustomFile } = require('teleproto/client/uploads'); // קובץ מקומי להעלאה.
+const { computeCheck } = password; // חישוב אימות הסיסמה הדו-שלבית.
 const { Previas } = require('./previas');
 const { aplicarCTR, aplicarGCM, novoCifrador, GCM_BLOCK, GCM_PLAIN_BLOCK } = require('./cifra');
 const crypto = require('crypto');
