@@ -334,7 +334,7 @@ class Pastas {
     const e = this.mapa()[chave];
     if (!e) throw new Error('Folder not found.');
     if (e.apagado) throw new Error('That channel was deleted on Telegram.');
-    if (this.index.isOriginalPathTrashed(e.path)) throw new Error('התיקייה נמצאת בסל המחזור. יש לשחזר אותה משם תחילה.');
+    if (!this.index.get(e.path) && this.index.isOriginalPathTrashed(e.path)) throw new Error('התיקייה נמצאת בסל המחזור. יש לשחזר אותה משם תחילה.');
     let p = e.path;
     if (this.index.get(p) && this.entrada(p) !== e) throw new Error(`Another folder ${p} already exists. Rename it first.`);
     e.off = false; e.lastId = 0; e.at = Date.now();
