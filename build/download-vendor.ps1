@@ -1,4 +1,13 @@
 $ErrorActionPreference = 'Stop'
+
+function Get-Sha256Hex {
+    param([string]$Path)
+    $stream = [System.IO.File]::OpenRead($Path)
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try { return [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-', '').ToLowerInvariant() }
+    finally { $sha.Dispose(); $stream.Dispose() }
+}
+
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 # טוענים את גרסאות הרכיבים ואת ערכי ה-Hash המקובעים במקור.
@@ -27,7 +36,7 @@ Write-Host "Downloading official rclone $($manifest.rcloneVersion)..."
 Invoke-WebRequest -UseBasicParsing -Uri $rcloneUrl -OutFile $rcloneZip
 
 # מאמתים את קובץ ה-ZIP לפני חילוץ או הרצה של תוכנו.
-$actualZipHash = (Get-FileHash -LiteralPath $rcloneZip -Algorithm SHA256).Hash.ToLowerInvariant()
+$actualZipHash = (Get-Sha256Hex -Path $rcloneZip)
 if ($actualZipHash -ne $manifest.rcloneArchiveSha256) {
     throw "rclone archive SHA-256 mismatch. Expected $($manifest.rcloneArchiveSha256), received $actualZipHash."
 }
@@ -39,7 +48,7 @@ if (-not $rcloneExe) { throw 'rclone.exe was not found in the verified archive.'
 Copy-Item -LiteralPath $rcloneExe.FullName -Destination $rcloneExePath -Force
 
 # מאמתים גם את קובץ ההפעלה שחולץ.
-$actualRcloneHash = (Get-FileHash -LiteralPath $rcloneExePath -Algorithm SHA256).Hash.ToLowerInvariant()
+$actualRcloneHash = (Get-Sha256Hex -Path $rcloneExePath)
 if ($actualRcloneHash -ne $manifest.rcloneSha256) {
     throw "rclone.exe SHA-256 mismatch. Expected $($manifest.rcloneSha256), received $actualRcloneHash."
 }
@@ -49,7 +58,7 @@ Write-Host "Downloading official WinFsp $($manifest.winfspVersion)..."
 Invoke-WebRequest -UseBasicParsing -Uri $winfspUrl -OutFile $winfspMsiPath
 
 # מאמתים את ה-MSI ואת זהות החותם לפני הכללתו במתקין.
-$actualMsiHash = (Get-FileHash -LiteralPath $winfspMsiPath -Algorithm SHA256).Hash.ToLowerInvariant()
+$actualMsiHash = (Get-Sha256Hex -Path $winfspMsiPath)
 if ($actualMsiHash -ne $manifest.winfspMsiSha256) {
     throw "WinFsp MSI SHA-256 mismatch. Expected $($manifest.winfspMsiSha256), received $actualMsiHash."
 }
