@@ -59,10 +59,13 @@ function lerArquivoConfig() {
 function loadConfig() {
   const raw = lerArquivoConfig(); // קוראים את ההגדרות הגולמיות מהדיסק.
   const cfg = { ...raw }; // יוצרים עותק עבודה.
-  let precisaMigrar = false; // מסמנים סודות ישנים שעדיין שמורים כטקסט גלוי.
-  registrar(`--- הפעלה v${app.getVersion()} (${app.isPackaged ? 'מותקן' : 'פיתוח'}) נתונים=${dataDir} הצפנה=${safeStorage.isEncryptionAvailable()}`); // מתעדים זמינות DPAPI.
+  let precisaMigrar = false; // מסמנים סודות ישנים שדורשים שמירה מחדש.
+  const dpapiAvailable = safeStorage.isEncryptionAvailable(); // בודקים פעם אחת אם DPAPI זמין.
+  registrar(`--- הפעלה v${app.getVersion()} (${app.isPackaged ? 'מותקן' : 'פיתוח'}) נתונים=${dataDir} הצפנה=${dpapiAvailable}`); // מתעדים זמינות DPAPI.
   for (const k of SECRET_KEYS) {
     if (raw[k + 'Enc']) {
+      if (String(raw[k + 'Enc']).startsWith('l1:') && dpapiAvailable) precisaMigrar = true; // ממירים גם הצפנה ישנה למנגנון DPAPI.
+      if (raw[k] && dpapiAvailable) precisaMigrar = true; // מסירים גם שדה גלוי כפול אם נשאר מקובץ ישן.
       try {
         cfg[k] = secretStore.decrypt(raw[k + 'Enc'], k); // מפענחים DPAPI או פורמט legacy קיים.
         registrar(`${k}: נקרא (${cfg[k].length})`); // מתעדים קריאה בלי לרשום את הסוד.
@@ -74,7 +77,8 @@ function loadConfig() {
       delete cfg[k + 'Enc']; // שומרים במבנה העבודה רק את הערך המפוענח.
     } else if (raw[k]) {
       registrar(`${k}: נמצא סוד ישן בטקסט גלוי`); // מתעדים סוד ישן בלי לחשוף את ערכו.
-      if (safeStorage.isEncryptionAvailable()) precisaMigrar = true; // מבצעים הצפנה מיידית אם DPAPI זמין.
+      if (dpapiAvailable) precisaMigrar = true; // מבצעים הצפנה מיידית אם DPAPI זמין.
+      else registrar(`אזהרה: DPAPI אינו זמין; ${k} נשאר זמנית בטקסט גלוי.`); // מזהירים שהסוד הישן עדיין אינו מוצפן.
     }
   }
   if (precisaMigrar) {
