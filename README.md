@@ -78,14 +78,20 @@ Tele2Drive יוצרת כונן וירטואלי ב-Windows, שמציג את הק
 git clone https://github.com/sh770/Tele2Drive.git
 cd Tele2Drive
 npm install
+build\\download-vendor.bat
+npm run vendor:verify
 npm test
 ```
 
 ליצירת גרסאות ההפצה:
 
+- `npm run vendor:download` — הורדת rclone ו-WinFsp בגרסאות המקובעות ואימות ה-Hash והחתימה שלהם.
+- `npm run vendor:verify` — בדיקה שהקבצים בתיקיית vendor תואמים למניפסט המאובטח.
 - `npm run dist:personal` — יצירת גרסה אישית, הכוללת מפתח אפליקציה מובנה אם הוגדר.
 - `npm run dist:public` — יצירת גרסה ציבורית ללא מפתח מובנה.
 - `npm run dist` — בניית שתי הגרסאות.
+
+פקודות הבנייה מסרבות להמשיך אם קובצי התמיכה חסרים או ששונו. קובץ rclone מאומת באמצעות SHA-256 משום שהקובץ הרשמי אינו חתום ב-Authenticode; מתקין WinFsp נבדק גם מול SHA-256 וגם מול חתימת Authenticode של המפרסם המאושר.
 
 קובצי הבנייה נוצרים בתיקיות dist ו־dist-public. אין לפרסם גרסה אישית המכילה מפתח Telegram פרטי.
 
@@ -119,6 +125,6 @@ npm test
 
 Tele2Drive מבוססת על Xerife TeleDisco של [Xerife Tech](https://github.com/XerifeTech-code/xerife-teledisco), ועל עבודתו של dimzfrantic.
 
-הפרויקט משתמש בין היתר ב-[Electron](https://www.electronjs.org/), [GramJS](https://github.com/gram-js/gramjs), [rclone](https://rclone.org/) ו-[WinFsp](https://winfsp.dev/).
+הפרויקט משתמש בין היתר ב-[Electron](https://www.electronjs.org/), [Teleproto](https://github.com/sanyok12345/teleproto), [rclone](https://rclone.org/) ו-[WinFsp](https://winfsp.dev/).
 
 תנאי הרישיון מפורטים בקובצי LICENSE ו־LICENCA.txt. במקרה של סתירה, יש לפעול לפי מסמך הרישיון המקורי.
