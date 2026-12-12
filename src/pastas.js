@@ -62,7 +62,7 @@ class Pastas {
       if (antiga && antiga.off) { // a pasta voltou: reaproveita o canal antigo
         antiga.off = false; antiga.at = Date.now(); antiga.lastId = 0;
         this.index.changed();
-        this.log(`Folder "${baseOf(top)}" linked again to channel "${antiga.title}".`);
+        this.log(`התיקייה "${baseOf(top)}" קושרה מחדש לערוץ "${antiga.title}".`);
         return antiga;
       }
       const titulo = baseOf(top);
@@ -183,7 +183,7 @@ class Pastas {
           this.index.move(e.path, novo);
           delete this.mapa()[keyOf(e.path)];
           this.mapa()[keyOf(novo)] = e;
-          this.log(`Channel renamed on Telegram: folder ${e.path} is now ${novo}.`);
+          this.log(`שם הערוץ שונה ב־Telegram: התיקייה ${e.path} נקראת כעת ${novo}.`);
           e.path = novo;
         }
         e.title = c.title; e.at = Date.now();
@@ -209,7 +209,7 @@ class Pastas {
       if (await this.tg.canalExiste(e.ref)) {
         // Reachable but not listed: keep it, but say so — this is what a "still in the list"
         // entry looks like when the channel is hidden from the dialog list.
-        this.log(`Folder "${e.title}" is not in the channel list but the channel still answers; keeping it.`);
+        this.log(`התיקייה "${e.title}" אינה מופיעה ברשימת הערוצים, אך הערוץ עדיין מגיב; התיקייה נשמרת.`);
         continue;
       }
       if (this.index.get(e.path)) this.index.remove(e.path);
@@ -260,7 +260,7 @@ class Pastas {
       }
       if (menorAdiado !== Infinity) maior = Math.max(e.lastId || 0, Math.min(maior, menorAdiado - 1));
       if (maior !== e.lastId) { e.lastId = maior; this.index.changed(); }
-      if (novos) this.log(`Channel "${e.title}": ${novos} new file(s) in folder ${e.path}.`);
+      if (novos) this.log(`ערוץ "${e.title}": נוספו ${novos} קבצים לתיקייה ${e.path}.`);
     }
     return total;
   }
@@ -290,7 +290,7 @@ class Pastas {
         const restos = this.index.remove(p);
         await this.e.apagarOrfas(restos.filter((pt) => !(pt.chat && String(pt.chat.id) === String(e.ref.id))));
       }
-      if (sumiram.size) this.log(`Channel "${e.title}": ${sumiram.size} file(s) deleted on Telegram left the folder.`);
+      if (sumiram.size) this.log(`ערוץ "${e.title}": ${sumiram.size} קבצים שנמחקו ב־Telegram הוסרו מהתיקייה.`);
     }
   }
 
@@ -306,7 +306,7 @@ class Pastas {
     if (this.index.get(e.path)) this.index.remove(e.path);
     delete m[chave];
     this.index.changed();
-    this.log(`Folder "${e.title}" removed from the folder list by hand.`);
+    this.log(`התיקייה "${e.title}" הוסרה ידנית מרשימת התיקיות.`);
     return { path: e.path, title: e.title };
   }
 
@@ -315,7 +315,7 @@ class Pastas {
     if (!e) throw new Error('התיקייה לא נמצאה.');
     if (e.apagado) throw new Error('הערוץ הזה נמחק ב־Telegram.');
     let p = e.path;
-    if (this.index.get(p) && this.entrada(p) !== e) throw new Error(`Another folder ${p} already exists. Rename it first.`);
+    if (this.index.get(p) && this.entrada(p) !== e) throw new Error(`כבר קיימת תיקייה אחרת בשם ${p}. יש לשנות את שמה תחילה.`);
     e.off = false; e.lastId = 0; e.at = Date.now();
     this.index.clearTombstonesPrefix(p);
     this.index.mkdirp(p, true);
