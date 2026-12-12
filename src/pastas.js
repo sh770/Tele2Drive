@@ -237,7 +237,7 @@ class Pastas {
     for (const n of this.index.nodes.values()) if (n.type === 'file') for (const pt of n.parts || []) conhecidas.add(tag(pt));
     let total = 0;
     for (const e of Object.values(this.mapa())) {
-      if (e.off || this.index.isOriginalPathTrashed(e.path)) continue; // לא משחזרים אוטומטית תיקייה שנמצאת בסל.
+      if (e.off || (!this.index.get(e.path) && this.index.isOriginalPathTrashed(e.path))) continue; // לא משחזרים אוטומטית תיקייה שנמצאת בסל.
       if (!this.index.get(e.path)) this.index.mkdirp(e.path, true);
       const ck = 'c' + e.ref.id;
       let maior = e.lastId || 0, novos = 0, menorAdiado = Infinity;
@@ -348,7 +348,7 @@ class Pastas {
     return Object.entries(this.mapa()).map(([k, e]) => {
       let arquivos = 0;
       if (!e.off) for (const n of this.index.nodes.values()) if (n.type === 'file' && keyOf(n.path).startsWith(k + '/')) arquivos++;
-      return { chave: k, path: e.path, title: e.title, off: !!e.off, apagado: !!e.apagado, inTrash: this.index.isOriginalPathTrashed(e.path), arquivos };
+      return { chave: k, path: e.path, title: e.title, off: !!e.off, apagado: !!e.apagado, inTrash: !this.index.get(e.path) && this.index.isOriginalPathTrashed(e.path), arquivos };
     }).sort((a, b) => a.path.localeCompare(b.path, 'pt-BR'));
   }
 }
