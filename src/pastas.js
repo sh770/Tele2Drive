@@ -117,7 +117,7 @@ class Pastas {
     if (!e || norm(p) !== top || e.off) return false;
     e.off = true; e.at = Date.now();
     this.index.changed();
-    this.log(`Folder "${baseOf(top)}" removed from the drive. The channel "${e.title}" and the files stay on Telegram (you can bring it back in the Sync tab).`);
+    this.log(`התיקייה "${baseOf(top)}" הוסרה מהכונן. הערוץ "${e.title}" והקבצים נשארו ב־Telegram; ניתן לשחזר את התיקייה מסל המחזור.`);
     return true;
   }
 
@@ -227,7 +227,7 @@ class Pastas {
       if (this.index.get(e.path)) this.index.remove(e.path);
       delete this.mapa()[chave];
       this.index.changed();
-      this.log(`The channel "${e.title}" was deleted on Telegram: removed from the folder list.`);
+      this.log(`הערוץ "${e.title}" נמחק ב־Telegram ולכן התיקייה הוסרה מרשימת התיקיות.`);
     }
   }
 
@@ -326,7 +326,7 @@ class Pastas {
     if (this.index.get(e.path)) this.index.remove(e.path);
     delete m[chave];
     this.index.changed();
-    this.log(`Folder "${e.title}" removed from the folder list by hand.`);
+    this.log(`התיקייה "${e.title}" הוסרה ידנית מרשימת התיקיות.`);
     return { path: e.path, title: e.title };
   }
 
