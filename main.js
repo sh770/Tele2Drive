@@ -2,6 +2,7 @@
 const { app, BrowserWindow, ipcMain, Tray, Menu, shell, safeStorage, nativeImage, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const { pathToFileURL } = require('url'); // יצירת כתובת מקומית מדויקת לאימות מקור IPC.
 const { Engine } = require('./src/engine');
 const { validarChave } = require('./src/telegram');
 const { spawn } = require('child_process');
@@ -97,6 +98,21 @@ let tray = null;
 let engine = null;
 let quitting = false;
 let config = {};
+const rendererPath = path.join(__dirname, 'renderer', 'index.html'); // הנתיב היחיד שממנו מותר לממשק לשלוח IPC.
+const rendererUrl = pathToFileURL(rendererPath).href; // ממירים את הנתיב לכתובת file:// מדויקת.
+
+function isTrustedIpcSender(event) {
+  return !!(win && !win.isDestroyed() && event.sender === win.webContents
+    && event.senderFrame && event.senderFrame === win.webContents.mainFrame
+    && event.senderFrame.url === rendererUrl); // מקבלים IPC רק מהחלון הראשי ומהקובץ המקומי.
+}
+
+function isAllowedExternalUrl(raw) {
+  try {
+    const url = new URL(raw); // מנתחים את כתובת היעד.
+    return url.protocol === 'https:' && ['github.com', 'my.telegram.org'].includes(url.hostname.toLowerCase()); // מאפשרים רק אתרי HTTPS ידועים.
+  } catch { return false; } // דוחים כתובת לא תקינה.
+}
 
 function send(ch, data) { if (win && !win.isDestroyed()) win.webContents.send(ch, data); }
 
@@ -108,11 +124,12 @@ function createWindow() {
     icon: iconPath,
     autoHideMenuBar: true,
     show: !process.argv.includes('--oculto'),
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true, allowRunningInsecureContent: false, webviewTag: false },
   });
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
-  win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
-  win.webContents.on('will-navigate', (e) => e.preventDefault());
+  win.webContents.setWindowOpenHandler(({ url }) => { if (isAllowedExternalUrl(url)) shell.openExternal(url); return { action: 'deny' }; }); // חלונות חדשים נפתחים רק באתרים מאושרים.
+  win.webContents.on('will-navigate', (e) => e.preventDefault()); // מונעים ניווט מתוך חלון האפליקציה.
+  win.webContents.on('will-redirect', (e) => e.preventDefault()); // מונעים הפניה לכתובת חיצונית בתוך החלון.
   if (process.env.TELEDISCO_SHOT && !app.isPackaged) { // dev only: save a screenshot and exit
     win.webContents.on('did-finish-load', () => setTimeout(async () => {
       if (process.env.TELEDISCO_SHOT_TAB) {
@@ -220,7 +237,8 @@ app.on('second-instance', () => { if (win) { win.show(); win.focus(); } });
 app.on('before-quit', (e) => { if (!quitting) { e.preventDefault(); quitApp(); } });
 
 // ---------- IPC (só invoke; o renderer não tem Node) ----------
-const wrap = (fn) => async (_e, ...args) => {
+const wrap = (fn) => async (event, ...args) => {
+  if (!isTrustedIpcSender(event)) return { ok: false, error: 'בקשת IPC ממקור לא מורשה.' }; // דוחים קריאה מכל חלון או מסגרת שאינם הממשק המקומי.
   try { return { ok: true, data: await fn(...args) }; }
   catch (e) { const m = traduz(e); if (engine) engine.log('שגיאה:', m); return { ok: false, error: m }; }
 };
