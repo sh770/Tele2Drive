@@ -70,5 +70,10 @@ jobs:
           }
       - name: Run automated tests
         run: npm run test:ci
+      - name: Download and verify official support binaries
+        shell: pwsh
+        run: ./build/download-vendor.ps1
       - name: Build unpacked Windows package
         run: npx electron-builder --win --dir --config build/public.config.js
+      - name: Verify packaged Hebrew application
+        run: node build/verify-asar.js --public
