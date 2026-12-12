@@ -76,7 +76,8 @@ jobs:
       - name: Verify vendor files before packaging
         run: npm run vendor:verify
       - name: Verify runtime rclone hash check
-        run: node -e "const path=require('path'); const {Mounter}=require('./src/mount'); new Mounter({rclonePath:path.resolve('vendor/rclone.exe'),cacheDir:process.cwd(),log:()=>{}})._verifyRclone().then(()=>console.log('PASS: runtime rclone hash verification')).catch(e=>{console.error(e);process.exit(1)})"
+        run: |
+          node -e "const path=require('path'); const {Mounter}=require('./src/mount'); new Mounter({rclonePath:path.resolve('vendor/rclone.exe'),cacheDir:process.cwd(),log:()=>{}})._verifyRclone().then(()=>console.log('PASS: runtime rclone hash verification')).catch(e=>{console.error(e);process.exit(1)})"
       - name: Verify WinFsp installer-time check
         shell: pwsh
         run: ./build/verify-winfsp.ps1 -MsiPath ./vendor/winfsp.msi
