@@ -110,7 +110,12 @@ class IndexStore {
 
   get(p) { return this.nodes.get(keyOf(p)) || null; }
 
-  trashPath() { return this.meta.trashPath ? norm(this.meta.trashPath) : null; } // מחזירים את נתיב סל המחזור שנשמר באינדקס.
+  trashPath() {
+    if (!this.meta.trashPath) return null; // אין נתיב שמור.
+    const p = norm(this.meta.trashPath); // מנרמלים את הערך מהאינדקס.
+    const valid = p === TRASH_DEFAULT || p === '/סל מחזור (Tele2Drive)' || /^\/סל מחזור \(Tele2Drive\) \d+$/.test(p); // מקבלים רק שמות סל שהאפליקציה יוצרת.
+    return valid ? p : null; // לא מתייחסים לנתיב שרירותי כאל סל מחזור.
+  }
 
   isTrashPath(p) {
     const trash = this.trashPath(); // קוראים את הנתיב השמור.
