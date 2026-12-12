@@ -133,8 +133,9 @@ function createWindow() {
   if (process.env.TELEDISCO_SHOT && !app.isPackaged) { // dev only: save a screenshot and exit
     win.webContents.on('did-finish-load', () => setTimeout(async () => {
       if (process.env.TELEDISCO_SHOT_TAB) {
+        const shotTab = JSON.stringify(String(process.env.TELEDISCO_SHOT_TAB)); // מקודדים את הערך כ-JavaScript literal בטוח.
         await win.webContents.executeJavaScript(
-          `(() => { const b = document.querySelector('.nav[data-tela="${process.env.TELEDISCO_SHOT_TAB}"]'); if (b) b.click(); })()`
+          `(() => { const tab = ${shotTab}; const b = [...document.querySelectorAll('.nav')].find((x) => x.dataset.tela === tab); if (b) b.click(); })()`
         ).catch(() => {});
         await new Promise((r) => setTimeout(r, 700));
       }
