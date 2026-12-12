@@ -120,7 +120,7 @@ class IndexStore {
     if (n === '/') return this.nodes.get('/');
     const existing = this.get(n);
     if (existing) {
-      if (existing.type !== 'dir') throw Object.assign(new Error('A file with that name already exists'), { code: 'ENOTDIR' });
+      if (existing.type !== 'dir') throw Object.assign(new Error('כבר קיים קובץ בשם זה'), { code: 'ENOTDIR' });
       return existing;
     }
     this.mkdirp(parentOf(n), true);
@@ -134,9 +134,9 @@ class IndexStore {
 
   mkdir(p) {
     const n = norm(p);
-    if (this.get(n)) throw Object.assign(new Error('Already exists'), { code: 'EEXIST' });
+    if (this.get(n)) throw Object.assign(new Error('כבר קיים'), { code: 'EEXIST' });
     const parent = this.get(parentOf(n));
-    if (!parent || parent.type !== 'dir') throw Object.assign(new Error('Parent folder does not exist'), { code: 'ENOENT' });
+    if (!parent || parent.type !== 'dir') throw Object.assign(new Error('תיקיית האב אינה קיימת'), { code: 'ENOENT' });
     const node = this.mkdirp(n, true);
     this.changed();
     return node;
@@ -146,9 +146,9 @@ class IndexStore {
   putFile(p, { size, parts, mtime }) {
     const n = norm(p);
     const parent = this.get(parentOf(n));
-    if (!parent || parent.type !== 'dir') throw Object.assign(new Error('Parent folder does not exist'), { code: 'ENOENT' });
+    if (!parent || parent.type !== 'dir') throw Object.assign(new Error('תיקיית האב אינה קיימת'), { code: 'ENOENT' });
     const old = this.get(n);
-    if (old && old.type === 'dir') throw Object.assign(new Error('It is a folder'), { code: 'EISDIR' });
+    if (old && old.type === 'dir') throw Object.assign(new Error('זהו תיקייה'), { code: 'EISDIR' });
     const now = Date.now();
     const node = { path: old ? old.path : n, type: 'file', size, parts, mtime: mtime || now, ctime: old ? old.ctime : now };
     if (old) this.nodes.set(keyOf(n), node); else this._insert(node);
@@ -160,9 +160,9 @@ class IndexStore {
   /** Remove arquivo ou pasta (recursivo). Retorna todas as partes removidas. */
   remove(p) {
     const k = keyOf(p);
-    if (k === '/') throw Object.assign(new Error('Cannot delete the root'), { code: 'EPERM' });
+    if (k === '/') throw Object.assign(new Error('לא ניתן למחוק את תיקיית השורש'), { code: 'EPERM' });
     const node = this.nodes.get(k);
-    if (!node) throw Object.assign(new Error('Not found'), { code: 'ENOENT' });
+    if (!node) throw Object.assign(new Error('לא נמצא'), { code: 'ENOENT' });
     const removed = [];
     const now = Date.now();
     const walk = (key) => {
@@ -183,18 +183,18 @@ class IndexStore {
   /** Move/renomeia. Só mexe no índice: nada é reenviado ao Telegram. */
   move(from, to, overwrite) {
     const src = this.get(from);
-    if (!src) throw Object.assign(new Error('Source does not exist'), { code: 'ENOENT' });
+    if (!src) throw Object.assign(new Error('פריט המקור אינו קיים'), { code: 'ENOENT' });
     const dst = norm(to);
     if (keyOf(dst) === keyOf(from) && src.path === dst) return [];
     if ((keyOf(dst) + '/').startsWith(keyOf(from) + '/') && keyOf(dst) !== keyOf(from)) {
-      throw Object.assign(new Error('Cannot move a folder into itself'), { code: 'EINVAL' });
+      throw Object.assign(new Error('לא ניתן להעביר תיקייה לתוך עצמה'), { code: 'EINVAL' });
     }
     const parent = this.get(parentOf(dst));
-    if (!parent || parent.type !== 'dir') throw Object.assign(new Error('Destination folder does not exist'), { code: 'ENOENT' });
+    if (!parent || parent.type !== 'dir') throw Object.assign(new Error('תיקיית היעד אינה קיימת'), { code: 'ENOENT' });
     let removed = [];
     const existing = this.get(dst);
     if (existing && keyOf(dst) !== keyOf(from)) {
-      if (!overwrite) throw Object.assign(new Error('Destination already exists'), { code: 'EEXIST' });
+      if (!overwrite) throw Object.assign(new Error('פריט היעד כבר קיים'), { code: 'EEXIST' });
       removed = this.remove(dst);
     }
     // coleta subárvore
@@ -223,11 +223,11 @@ class IndexStore {
 
   copy(from, to, overwrite) {
     const src = this.get(from);
-    if (!src) throw Object.assign(new Error('Source does not exist'), { code: 'ENOENT' });
+    if (!src) throw Object.assign(new Error('פריט המקור אינו קיים'), { code: 'ENOENT' });
     const dst = norm(to);
     let removed = [];
     if (this.get(dst)) {
-      if (!overwrite) throw Object.assign(new Error('Destination already exists'), { code: 'EEXIST' });
+      if (!overwrite) throw Object.assign(new Error('פריט היעד כבר קיים'), { code: 'EEXIST' });
       removed = this.remove(dst);
     }
     const srcPath = src.path;
