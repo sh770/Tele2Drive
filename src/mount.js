@@ -5,6 +5,8 @@
 const { spawn, execFile } = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto'); // חישוב Hash לבדיקת שלמות קובץ ההפעלה.
+const vendorIntegrity = require('./vendor-integrity.json'); // ערכי האימות של רכיבי התמיכה.
 
 function winfspInstalled() {
   const candidates = [
@@ -79,10 +81,26 @@ class Mounter {
 
   hasRclone() { return fs.existsSync(this.rclonePath); }
 
+  async _verifyRclone() {
+    const hash = crypto.createHash('sha256'); // יוצרים מחשב Hash לזרם הקובץ.
+    await new Promise((resolve, reject) => {
+      const stream = fs.createReadStream(this.rclonePath); // קוראים את הקובץ בלי לטעון אותו כולו לזיכרון.
+      stream.on('data', (chunk) => hash.update(chunk)); // מעדכנים את ה-Hash בכל מקטע.
+      stream.on('error', reject); // עוצרים אם לא ניתן לקרוא את הקובץ.
+      stream.on('end', resolve); // מסיימים לאחר קריאת כל הבתים.
+    });
+    const actual = hash.digest('hex'); // מפיקים את ערך SHA-256.
+    if (actual !== vendorIntegrity.rcloneSha256) throw new Error('קובץ rclone.exe אינו תואם לגרסה המאומתת. ההפעלה נחסמה מטעמי אבטחה.');
+    return actual; // מחזירים את ה-Hash שאומת.
+  }
+
   async mount({ letter, port, token, label, cacheSizeGB, comCache }) {
     letter = String(letter || 'T').replace(/[^A-Za-z]/g, '').toUpperCase().slice(0, 1) || 'T';
     if (await driveExists(letter)) throw new Error(`האות ${letter}: כבר נמצאת בשימוש. בחרו אות אחרת.`);
-    if (this.hasRclone() && winfspInstalled()) return this._mountRclone({ letter, port, token, label, cacheSizeGB, comCache });
+    if (this.hasRclone() && winfspInstalled()) {
+      await this._verifyRclone(); // לא מריצים rclone לפני אימות שלמות הקובץ.
+      return this._mountRclone({ letter, port, token, label, cacheSizeGB, comCache });
+    }
     if (!winfspInstalled()) this.log('WinFsp לא נמצא — נעשה שימוש במצב Windows המובנה (מגבלה של 50MB לקובץ).');
     return this._mountNetUse({ letter, port });
   }
