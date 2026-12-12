@@ -26,18 +26,18 @@
   <!-- Shown only when GitHub has a release newer than this build (checked at most once an hour). -->
   <div class="aviso atualizacao oculto" id="avisoAtualizacao">
     <span id="txtAtualizacao"></span>
-    <button class="prim" id="btBaixarAtualizacao">הורדה</button>
-    <button class="sec" id="btIgnorarAtualizacao">דלג על גרסה זו</button>
+    <button class="prim" id="btBaixarAtualizacao">Download</button>
+    <button class="sec" id="btIgnorarAtualizacao">Skip this version</button>
   </div>
   <!-- Login: קוד QR or phone -->
   <section id="telaLogin" class="tela oculto">
     <h1>התחברות אל <span class="neon">Telegram</span></h1>
     <p class="sub">לאחר ההתחברות הכול מתבצע אוטומטית: הערוץ הפרטי <b>Tele2Drive</b> נוצר בחשבון שלכם והכונן מחובר.</p>
-    <div class="aviso beta">⚠️ <b>גרסת בטא.</b> Tele2Drive is still being tested: only use it with קבצים you have a copy of somewhere else. Don't put your only personal or important קבצים here for now.</div>
+    <div class="aviso beta">⚠️ <b>גרסת בטא.</b> Tele2Drive עדיין בבדיקות. השתמשו רק בקבצים שיש לכם עותק נוסף שלהם. אל תשמרו כאן את העותק היחיד של קבצים אישיים או חשובים.</div>
     <p class="erro-inline oculto" id="semChave">בעותק זה עדיין אין מפתח אפליקציה של Telegram. הזינו api_id ו־api_hash משלכם כדי להתחבר.</p>
     <div class="cartao oculto" id="passoChave">
       <h2>מפתח אפליקציה של Telegram</h2>
-      <p class="dica">Tele2Drive talks to Telegram with an app key registered at <b>my.telegram.org</b> → API development tools. Create one (free), then paste the two values here. They are stored on this computer only.</p>
+      <p class="dica">Tele2Drive מתחברת ל־Telegram באמצעות מפתח אפליקציה שנרשם באתר <b>my.telegram.org</b> ← API development tools. צרו מפתח בחינם והדביקו כאן את שני הערכים. הם נשמרים במחשב זה בלבד.</p>
       <div class="linha">
         <label>api_id<input id="apiIdLogin" inputmode="numeric" placeholder="1234567" autocomplete="off"></label>
         <label>api_hash<input id="apiHashLogin" type="password" placeholder="32 hex characters" autocomplete="off"></label>
@@ -58,42 +58,42 @@
     <div class="cartao qrcartao" id="passoQr">
       <div class="qrbox"><img id="qrImg" alt="Login קוד QR"><div id="qrCarregando" class="qrcarr">Generating קוד QR…</div></div>
       <ol class="passos">
-        <li>Open <b>Telegram</b> on your phone.</li>
-        <li>Go to <b>Settings → Devices → Link Desktop Device</b>.</li>
+        <li>פתחו את <b>Telegram</b> בטלפון.</li>
+        <li>עברו אל <b>הגדרות ← מכשירים ← קישור מכשיר שולחני</b>.</li>
         <li>Point your camera at this קוד QR.</li>
       </ol>
     </div>
     <div class="cartao oculto" id="passoTel">
       <h2>מספר הטלפון שלכם</h2>
-      <label>Your Telegram number (with country code)<input id="tel" placeholder="+1 555 000 0000" inputmode="tel" autocomplete="off"></label>
+      <label>מספר הטלפון שלכם ב־Telegram (כולל קידומת מדינה)<input id="tel" placeholder="+1 555 000 0000" inputmode="tel" autocomplete="off"></label>
       <p class="dica" id="telPrevia"></p>
       <div class="acoes"><button class="prim" id="btCodigo">שליחת קוד</button></div>
     </div>
     <div class="cartao oculto" id="passoCod">
-      <h2>קוד</h2>
-      <p class="dica" id="dicaCod">Enter the code that arrived in your Telegram app.</p>
-      <label>קוד<input id="cod" inputmode="numeric" maxlength="8" placeholder="12345"></label>
-      <div class="acoes"><button class="prim" id="btEntrar">התחברות</button><button class="sec" id="btVoltarTel">חזרה</button></div>
+      <h2>Code</h2>
+      <p class="dica" id="dicaCod">הזינו את הקוד שהתקבל באפליקציית Telegram.</p>
+      <label>Code<input id="cod" inputmode="numeric" maxlength="8" placeholder="12345"></label>
+      <div class="acoes"><button class="prim" id="btEntrar">Sign in</button><button class="sec" id="btVoltarTel">Back</button></div>
     </div>
     <div class="cartao oculto" id="passoSenha">
       <h2>אימות דו־שלבי</h2>
-      <p class="dica">Your account has a two-step password. Enter it to finish.</p>
-      <label>Telegram cloud password<input id="senha" type="password" autocomplete="off"></label>
-      <div class="acoes"><button class="prim" id="btSenha">אישור</button></div>
+      <p class="dica">בחשבון שלכם מופעל אימות דו־שלבי. הזינו את הסיסמה כדי להשלים את ההתחברות.</p>
+      <label>סיסמת הענן של Telegram<input id="senha" type="password" autocomplete="off"></label>
+      <div class="acoes"><button class="prim" id="btSenha">Confirm</button></div>
     </div>
     <div class="acoes oculto" id="linhaTrocarChave"><button class="sec" id="btTrocarChave">החלפת מפתח אפליקציה</button></div>
   </section>
 
   <!-- Panel -->
   <section id="telaUnidade" class="tela oculto">
-    <div class="aviso beta">⚠️ <b>גרסת בטא.</b> Tele2Drive is still being tested: only use it with קבצים you have a copy of somewhere else. Don't put your only personal or important קבצים here for now.</div>
+    <div class="aviso beta">⚠️ <b>גרסת בטא.</b> Tele2Drive עדיין בבדיקות. השתמשו רק בקבצים שיש לכם עותק נוסף שלהם. אל תשמרו כאן את העותק היחיד של קבצים אישיים או חשובים.</div>
     <div class="disco" id="disco">
       <div class="disco-icone"><img src="../assets/icon.png" alt=""></div>
       <div class="disco-info">
         <h1 id="discoTitulo">Tele2Drive</h1>
         <p id="discoSub" class="sub">לא מחובר</p>
         <div class="barra"><i style="width:2%"></i></div>
-        <small id="discoUso">∞ free</small>
+        <small id="discoUso">∞ נפח פנוי</small>
       </div>
       <div class="disco-acoes">
         <label class="letra">אות כונן<select id="letra"></select></label>
@@ -104,30 +104,30 @@
     </div>
 
     <div class="grade">
-      <div class="numero"><b id="nArq">0</b><span>קבצים</span></div>
-      <div class="numero"><b id="nPastas">0</b><span>תיקיות</span></div>
-      <div class="numero"><b id="nUso">0 B</b><span>ב־Telegram</span></div>
+      <div class="numero"><b id="nArq">0</b><span>files</span></div>
+      <div class="numero"><b id="nPastas">0</b><span>folders</span></div>
+      <div class="numero"><b id="nUso">0 B</b><span>on Telegram</span></div>
       <div class="numero"><b id="nModo">—</b><span>mode</span></div>
     </div>
 
     <div class="cartao">
-      <h2>העברות קבצים</h2>
+      <h2>Transfers</h2>
       <div id="atividade" class="atividade"><p class="vazio">אין כרגע העברות.</p></div>
     </div>
     <div class="aviso oculto" id="avisoWinfsp">
-      <span>The <b>WinFsp</b> component is missing: without it the drive only accepts קבצים up to 50 MB. It ships with Tele2Drive, just install it (Windows will ask for permission).</span>
+      <span>רכיב <b>WinFsp</b> חסר. בלעדיו הכונן מקבל קבצים עד 50MB בלבד. הרכיב מצורף ל־Tele2Drive; התקינו אותו (Windows יבקש אישור).</span>
       <button class="prim" id="btWinfsp">התקנת WinFsp</button>
     </div>
   </section>
 
   <section id="telaSync" class="tela oculto">
-    <h1>סנכרון</h1>
-    <p class="sub">Brings into the drive the קבצים you already have ב־Telegram, organized into תיקיות. Nothing is re-uploaded and no extra space is used.</p>
+    <h1>Sync</h1>
+    <p class="sub">מעביר לכונן את הקבצים שכבר קיימים אצלכם ב־Telegram ומארגן אותם בתיקיות. הקבצים אינם מועלים מחדש ולא נצרך נפח נוסף.</p>
     <div class="cartao">
-      <h2>How it looks in the drive</h2>
-      <p class="dica caminho">Tele2Drive\Telegram\<b>Chat name</b>\Photos · Videos · Music · Documents · Programs · Archives · Other</p>
-      <p class="dica">Deleting a file from that folder only removes it from the drive: the original message stays ב־Telegram. Stickers, GIFs, voice notes and round videos are left out.</p>
-      <div class="sync-status" id="syncStatus">Not synced yet.</div>
+      <h2>כך זה נראה בכונן</h2>
+      <p class="dica caminho">Tele2Drive\Telegram\<b>שם השיחה</b>\Photos · Videos · Music · Documents · Programs · Archives · Other</p>
+      <p class="dica">מחיקת קובץ מהתיקייה מסירה אותו מהכונן בלבד; ההודעה המקורית נשארת ב־Telegram. מדבקות, GIF, הודעות קוליות וסרטונים עגולים אינם נכללים.</p>
+      <div class="sync-status" id="syncStatus">עדיין לא בוצע סנכרון.</div>
       <div class="barra oculto" id="syncBarra"><i class="anda"></i></div>
       <div class="acoes">
         <button class="prim" id="btSincronizar">סנכרון כעת</button>
@@ -135,51 +135,51 @@
       <h2>תזמון</h2>
       <label class="chave"><input type="checkbox" id="optSyncAuto"> סנכרון אוטומטי</label>
       <div class="linha" id="agenda">
-        <label>מתי<select id="syncModo"><option value="intervalo">במרווחי זמן</option><option value="horario">בכל יום בשעה</option></select></label>
-        <label id="lblמרווחo">מרווח<select id="syncמרווחo">
+        <label>When<select id="syncModo"><option value="intervalo">במרווחי זמן</option><option value="horario">בכל יום בשעה</option></select></label>
+        <label id="lblIntervalo">Interval<select id="syncIntervalo">
           <option value="5">5 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option>
           <option value="120">2 hours</option><option value="360">6 hours</option><option value="720">12 hours</option><option value="1440">Once a day</option>
         </select></label>
-        <label id="lblHorario" class="oculto">שעה<input type="time" id="syncHorario" value="03:00"></label>
+        <label id="lblHorario" class="oculto">Time<input type="time" id="syncHorario" value="03:00"></label>
       </div>
       <div class="acoes"><button class="sec" id="btSalvarAgenda">שמירת התזמון</button></div>
       <p class="dica" id="syncProxima"></p>
     </div>
     <div class="cartao">
       <h2>תיקיות = ערוצים פרטיים</h2>
-      <p class="dica">Every folder you create in the drive (outside the Telegram folder) becomes a <b>private channel</b> with the same name, and its קבצים are stored there. And every private channel you create ב־Telegram, even from your phone, becomes a folder here. What you send in the channel shows up in the folder, and what you delete in the channel disappears from the folder. Renaming the folder renames the channel.</p>
-      <p class="dica">Deleting the whole folder only removes it from the drive: the channel stays ב־Telegram, with everything, and you can bring it back here.</p>
-      <div class="convs" id="listaPastas"><p class="vazio">No תיקיות yet. Create a folder in the drive or a private channel ב־Telegram.</p></div>
+      <p class="dica">Every folder you create in the drive (outside the Telegram folder) becomes a <b>private channel</b> with the same name, and its files are stored there. And every private channel you create on Telegram, even from your phone, becomes a folder here. What you send in the channel shows up in the folder, and what you delete in the channel disappears from the folder. Renaming the folder renames the channel.</p>
+      <p class="dica">Deleting the whole folder only removes it from the drive: the channel stays on Telegram, with everything, and you can bring it back here.</p>
+      <div class="convs" id="listaPastas"><p class="vazio">עדיין אין תיקיות. צרו תיקייה בכונן או ערוץ פרטי ב־Telegram.</p></div>
     </div>
     <div class="cartao">
       <h2>שיחות לסנכרון</h2>
-      <p class="dica">Pick where to bring קבצים from (they go into the Telegram folder). Your private channels don't show up here because they already became תיקיות.</p>
+      <p class="dica">בחרו מאילו שיחות לייבא קבצים (הם יופיעו בתיקיית Telegram). הערוצים הפרטיים אינם מופיעים כאן כי הם כבר הפכו לתיקיות.</p>
       <div class="linha">
         <input id="filtroConv" placeholder="חיפוש שיחות..." spellcheck="false">
         <button class="sec" id="btMarcarMeus">שלי בלבד</button>
         <button class="sec" id="btDesmarcar">ביטול כל הבחירות</button>
       </div>
-      <div class="convs" id="listaConv"><p class="vazio">Open this tab while signed in to load your chats.</p></div>
+      <div class="convs" id="listaConv"><p class="vazio">פתחו לשונית זו לאחר ההתחברות כדי לטעון את השיחות.</p></div>
       <div class="acoes"><button class="sec" id="btSalvarConv">שמירת הבחירה</button></div>
     </div>
     <div class="cartao">
       <h2>מחשבים נוספים</h2>
-      <p class="dica">Install Tele2Drive on the other computer and sign in with the <b>same account</b>. The drive shows up the same, with the same תיקיות and קבצים. What you change on one computer shows up on the other in about 1 minute.</p>
+      <p class="dica">Install Tele2Drive on the other computer and sign in with the <b>same account</b>. The drive shows up the same, with the same folders and files. What you change on one computer shows up on the other in about 1 minute.</p>
       <div class="acoes"><button class="sec" id="btBuscar">בדיקת שינויים כעת</button></div>
     </div>
   </section>
 
   <section id="telaOpcoes" class="tela oculto">
-    <h1>הגדרות</h1>
+    <h1>Options</h1>
     <div class="cartao">
       <label class="chave"><input type="checkbox" id="optAutoMount"> חיבור הכונן אוטומטית בהפעלת התוכנה</label>
       <label class="chave"><input type="checkbox" id="optAutoStart"> הפעלה עם Windows (ממוזערת לאזור ההודעות)</label>
       <h2>אופן העתקת קבצים ל־Telegram</h2>
       <label class="chave opcao"><input type="radio" name="modoEnvio" value="direto"><span><b>העלאה ישירה (מומלץ)</b><br><small>The file goes straight to Telegram while you copy. Nothing is stored on drive C:. The Windows copy window moves at the real upload pace, so it can take longer.</small></span></label>
-      <label class="chave opcao"><input type="radio" name="modoEnvio" value="cache"><span><b>באמצעות מטמון בדיסק</b><br><small>The copy finishes fast and the upload continues in the background. It also lets you edit קבצים right on the drive (Word, Excel). It uses space in the cache folder.</small></span></label>
+      <label class="chave opcao"><input type="radio" name="modoEnvio" value="cache"><span><b>באמצעות מטמון בדיסק</b><br><small>The copy finishes fast and the upload continues in the background. It also lets you edit files right on the drive (Word, Excel). It uses space in the cache folder.</small></span></label>
       <label id="lblCache" class="oculto">גודל מטמון העלאה מרבי (GB)<input id="optCache" type="number" min="1" max="500"></label>
       <h2>מטמון קריאה (סמלים ותמונות ממוזערות)</h2>
-      <p class="dica">Stores only the beginning of each file (what Windows uses for thumbnails and file information), so תיקיות open fast. Choose how much space it may use.</p>
+      <p class="dica">Stores only the beginning of each file (what Windows uses for thumbnails and file information), so folders open fast. Choose how much space it may use.</p>
       <label>גודל מרבי<select id="optPrevias">
         <option value="0">Off (nothing is stored)</option><option value="256">256 MB</option><option value="512">512 MB</option><option value="1024">1 GB</option>
         <option value="2048">2 GB</option><option value="5120">5 GB</option><option value="10240">10 GB</option>
@@ -190,15 +190,15 @@
       <p class="dica caminho" id="infoPastaCache"></p>
       <div class="acoes"><button class="sec" id="btPastaCache">בחירת תיקייה אחרת...</button><button class="sec" id="btPastaPadrao">שימוש בתיקיית ברירת המחדל</button></div>
       <h2>סמלים ותמונות ממוזערות</h2>
-      <label class="chave"><input type="checkbox" id="optMiniaturas"> Preload icons and thumbnails for the whole drive in the background</label>
-      <p class="dica">Prepares little by little, without getting in the way, the icons of programs and the thumbnails of photos, videos, PDFs, books and documents. Windows keeps all of it, so תיקיות open with the icons ready — even after a restart. The folder you open goes first.</p>
+      <label class="chave"><input type="checkbox" id="optMiniaturas"> טעינה מוקדמת של סמלים ותמונות ממוזערות לכל הכונן ברקע</label>
+      <p class="dica">Prepares little by little, without getting in the way, the icons of programs and the thumbnails of photos, videos, PDFs, books and documents. Windows keeps all of it, so folders open with the icons ready — even after a restart. The folder you open goes first.</p>
       <p class="dica" id="infoMiniaturas"></p>
-      <div class="acoes"><button class="prim" id="btSalvarOpc">שמירה</button><button class="sec" id="btLimparPrevias">ניקוי מטמון הקריאה</button></div>
+      <div class="acoes"><button class="prim" id="btSalvarOpc">Save</button><button class="sec" id="btLimparPrevias">Clear read cache</button></div>
     </div>
     <div class="cartao">
       <h2>הצפנת קבצים (אופציונלי)</h2>
-      <p class="dica">Comes turned off. מתי you turn it on, every file you upload is <b>encrypted here on your computer</b> (AES-256) before going to Telegram. There it stays as a scrambled file with a random name: <b>nobody can open it</b>, not even Telegram itself, nor anyone who gets into your account. It only opens through Tele2Drive, with your account and your encryption password.</p>
-      <div class="aviso">If you forget that password, the encrypted קבצים cannot be recovered by anyone. And they don't open in the Telegram app on your phone, only through Tele2Drive. Files already in the drive don't change: it applies to the next uploads.</div>
+      <p class="dica">Comes turned off. When you turn it on, every file you upload is <b>encrypted here on your computer</b> (AES-256) before going to Telegram. There it stays as a scrambled file with a random name: <b>nobody can open it</b>, not even Telegram itself, nor anyone who gets into your account. It only opens through Tele2Drive, with your account and your encryption password.</p>
+      <div class="aviso">If you forget that password, the encrypted files cannot be recovered by anyone. And they don't open in the Telegram app on your phone, only through Tele2Drive. Files already in the drive don't change: it applies to the next uploads.</div>
       <p class="dica" id="cifraStatus"></p>
       <div id="cifraNova" class="oculto">
         <div class="linha">
@@ -212,7 +212,7 @@
         <div class="acoes"><button class="prim" id="btCifraDesbloq">פתיחה במחשב זה</button></div>
       </div>
       <div id="cifraAtiva" class="oculto">
-        <label class="chave"><input type="checkbox" id="optCifrar"> Encrypt the next uploaded קבצים</label>
+        <label class="chave"><input type="checkbox" id="optCifrar"> הצפנת הקבצים שיועלו מעתה</label>
         <details>
           <summary>שינוי סיסמה</summary>
           <div class="linha">
@@ -236,16 +236,16 @@
         </div>
         <p class="dica">Get them at my.telegram.org → API development tools. Keep api_hash private: it is never shown again after saving. Changing the key signs you out.</p>
         <div class="acoes">
-          <button class="prim" id="btSalvarChave">שמירה key</button>
+          <button class="prim" id="btSalvarChave">שמירת מפתח</button>
           <button class="sec" id="btLimparChave">שימוש במפתח המובנה</button>
         </div>
       </details>
     </div>
     <div class="cartao">
       <h2>חשבון ונתונים</h2>
-      <p class="dica">Files are stored in the private channel <b id="nomeCanal">Tele2Drive</b>. The index (names and תיקיות) is also saved in the channel, pinned.</p>
+      <p class="dica">Files are stored in the private channel <b id="nomeCanal">Tele2Drive</b>. The index (names and folders) is also saved in the channel, pinned.</p>
       <div class="acoes">
-        <button class="sec" id="btחזרהup">שמירה index to Telegram now</button>
+        <button class="sec" id="btBackup">שמירת האינדקס ב־Telegram כעת</button>
         <button class="sec" id="btDados">פתיחת תיקיית הנתונים</button>
         <button class="sec" id="btChecarAtualizacao">בדיקת עדכונים</button>
         <button class="perigo" id="btSair">התנתקות</button>
@@ -254,7 +254,7 @@
   </section>
 
   <section id="telaRegistro" class="tela oculto">
-    <h1>יומן</h1>
+    <h1>יומן פעילות</h1>
     <pre id="log" class="log"></pre>
   </section>
 
