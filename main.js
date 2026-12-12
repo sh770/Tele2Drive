@@ -111,7 +111,10 @@ function isTrustedIpcSender(event) {
 function isAllowedExternalUrl(raw) {
   try {
     const url = new URL(raw); // מנתחים את כתובת היעד.
-    return url.protocol === 'https:' && ['github.com', 'my.telegram.org'].includes(url.hostname.toLowerCase()); // מאפשרים רק אתרי HTTPS ידועים.
+    if (url.protocol !== 'https:' || url.username || url.password || url.port) return false; // דוחים פרוטוקול, פרטי משתמש ופורט לא צפויים.
+    const githubRelease = url.hostname.toLowerCase() === 'github.com' && url.pathname.startsWith('/sh770/Tele2Drive/releases/'); // מתירים רק עמודי גרסאות של המאגר.
+    const telegramPortal = url.hostname.toLowerCase() === 'my.telegram.org'; // מתירים את פורטל המפתחים הרשמי של Telegram.
+    return githubRelease || telegramPortal; // כל יעד אחר נדחה.
   } catch { return false; } // דוחים כתובת לא תקינה.
 }
 
@@ -372,9 +375,10 @@ ipcMain.handle('ignorarAtualizacao', wrap(async (versao) => {
 }));
 
 ipcMain.handle('abrirAtualizacao', wrap(async () => {
-  const url = (config.atualizacao && config.atualizacao.url) || '';
-  // never open anything but this project's own release pages
-  if (!url.startsWith(`https://github.com/${atualizacao.REPO}/releases/`)) throw new Error('עדיין אין דף גרסה לפתיחה.');
-  await shell.openExternal(url);
+  const url = (config.atualizacao && config.atualizacao.url) || ''; // קוראים את כתובת העדכון השמורה.
+  if (!isAllowedExternalUrl(url)) throw new Error('עדיין אין דף גרסה מאושר לפתיחה.'); // מאמתים את היעד מול רשימת ההיתרים.
+  const parsed = new URL(url); // בודקים גם את הנתיב המדויק של המאגר.
+  if (parsed.hostname !== 'github.com' || !parsed.pathname.startsWith(`/${atualizacao.REPO}/releases/`)) throw new Error('כתובת העדכון אינה שייכת למאגר Tele2Drive.');
+  await shell.openExternal(url); // פותחים רק עמוד גרסה מאומת.
   return true;
 }));
