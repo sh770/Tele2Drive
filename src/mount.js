@@ -104,7 +104,6 @@ class Mounter {
     const args = [
       'mount', ':webdav:', `${letter}:`,
       `--webdav-url=http://127.0.0.1:${port}/`,
-      `--webdav-bearer-token=${token}`,
       '--webdav-vendor=other',
       `--temp-dir=${tmpRclone}`,
       // Padrão: envio direto (cache desligado). A cópia do Windows vai direto para o Telegram, sem gravar
@@ -131,7 +130,7 @@ class Mounter {
       windowsHide: true,
       stdio: ['ignore', 'pipe', 'pipe'],
       // Belt and braces: some rclone code paths use os.TempDir() instead of --temp-dir.
-      env: { ...process.env, TMPDIR: tmpRclone, TEMP: tmpRclone, TMP: tmpRclone },
+      env: { ...process.env, TMPDIR: tmpRclone, TEMP: tmpRclone, TMP: tmpRclone, RCLONE_WEBDAV_BEARER_TOKEN: token }, // מעבירים את ה-token בסביבת התהליך ולא בשורת הפקודה.
     });
     this.proc = proc;
     let lastErr = '';
