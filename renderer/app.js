@@ -43,7 +43,7 @@ function render(s) {
   // take the app key (public build) or show the QR code — so Options and Log stay out of the way.
   document.querySelector('nav').classList.toggle('oculto', !logado);
   document.querySelectorAll('.nav').forEach((b) => b.classList.remove('oculto'));
-  $('usuario').innerHTML = s.user ? `מחובר בתור<br><b></b>` : '';
+  $('usuario').innerHTML = s.user ? `Signed in as<br><b></b>` : '';
   if (s.user) $('usuario').querySelector('b').textContent = s.user.name || s.user.phone;
 
   const semChave = !s.hasApi;
@@ -85,7 +85,7 @@ function render(s) {
   $('disco').classList.toggle('montado', !!m);
   $('discoTitulo').textContent = m ? `Tele2Drive (${m.letter}:)` : 'Tele2Drive';
   $('discoSub').textContent = m ? 'מחובר — אפשר לפתוח בסייר הקבצים כמו כונן רגיל' : (logado ? 'מוכן לחיבור' : 'מנותק');
-  $('discoUso').textContent = `${fmt(s.stats.bytes)} בשימוש · נפח בלתי מוגבל`;
+  $('discoUso').textContent = `${fmt(s.stats.bytes)} used · unlimited space`;
   $('btMontar').classList.toggle('oculto', !!m);
   $('btAbrir').classList.toggle('oculto', !m);
   $('btDesmontar').classList.toggle('oculto', !m);
@@ -105,9 +105,9 @@ function render(s) {
   $('avisoWinfsp').classList.toggle('oculto', s.winfsp);
   if (s.channel) $('nomeCanal').textContent = s.channel.title;
   const mi = s.miniaturas;
-  $('infoMiniaturas').textContent = !mi || !mi.ligado ? 'כבוי.' : !s.mounted ? 'Starts when the drive is mounted.'
-    : mi.total ? `${mi.feitos.toLocaleString('en-US')} of ${mi.total.toLocaleString('en-US')} ready${mi.rodando ? ' — preparing...' : mi.feitos >= mi.total ? ' ✓' : ''}` : (mi.ativo ? 'Starting...' : '');
-  $('infoPrevias').textContent = s.previas ? `In use: ${fmt(s.previas.bytes)} of ${fmt(s.previas.limite)} (${s.previas.arquivos.toLocaleString('en-US')} previews)` : (s.cachePreviasMB === 0 ? 'Off: nothing is stored on disk.' : '');
+  $('infoMiniaturas').textContent = !mi || !mi.ligado ? 'כבוי.' : !s.mounted ? 'הפעולה מתחילה כאשר הכונן מחובר.'
+    : mi.total ? `${mi.feitos.toLocaleString('en-US')} of ${mi.total.toLocaleString('en-US')} ready${mi.rodando ? ' — preparing...' : mi.feitos >= mi.total ? ' ✓' : ''}` : (mi.ativo ? 'מתחיל...' : '');
+  $('infoPrevias').textContent = s.previas ? `In use: ${fmt(s.previas.bytes)} of ${fmt(s.previas.limite)} (${s.previas.arquivos.toLocaleString('en-US')} previews)` : (s.cachePreviasMB === 0 ? 'כבוי: לא נשמר מידע בדיסק.' : '');
   $('infoPastaCache').textContent = s.pastaCache || '';
   renderCifra(s.cifra);
   renderChave(s.apiKey);
@@ -212,26 +212,26 @@ $('btPastaCache').onclick = async () => {
   const p = await chamar($('btPastaCache'), 'escolherPastaCache');
   if (p) { pastaCacheEscolhida = p; $('infoPastaCache').textContent = p + '  (click Save)'; }
 };
-$('btPastaPadrao').onclick = () => { pastaCacheEscolhida = ''; $('infoPastaCache').textContent = 'Default folder (click Save)'; };
+$('btPastaPadrao').onclick = () => { pastaCacheEscolhida = ''; $('infoPastaCache').textContent = 'תיקיית ברירת מחדל (לחצו על שמירה)'; };
 $('btSalvarOpc').onclick = async () => {
   const o = { autoMount: $('optAutoMount').checked, autoStart: $('optAutoStart').checked, cacheSizeGB: Number($('optCache').value), miniaturas: $('optMiniaturas').checked, modoEnvio: modoEscolhido(), cachePreviasMB: Number($('optPrevias').value) };
   if (pastaCacheEscolhida !== undefined) o.pastaCache = pastaCacheEscolhida;
   const r = await chamar($('btSalvarOpc'), 'salvarOpcoes', o);
   if (!r) return;
   pastaCacheEscolhida = undefined;
-  toast(r.remontar === 'feito' ? 'ההגדרות נשמרו. הכונן חובר מחדש במצב החדש.' : r.remontar === 'depois' ? 'ההגדרות נשמרו. המצב החדש יחול לאחר סיום ההעלאות וחיבור הכונן מחדש.' : 'ההגדרות נשמרו.');
+  toast(r.remontar === 'feito' ? 'Options saved. The drive was remounted with the new mode.' : r.remontar === 'depois' ? 'Options saved. The new mode applies when the uploads finish and the drive is mounted again.' : 'ההגדרות נשמרו.');
   carregarOpcoes();
 };
 
 // ---------- Telegram app key (api_id / api_hash) ----------
 function renderChave(k) {
   if (!k) return;
-  $('chaveStatus').textContent = k.source === 'user' ? `נעשה שימוש במפתח האישי שלכם (api_id ${k.apiId}).`
-    : k.source === 'builtin' ? `נעשה שימוש במפתח המובנה בעותק זה (api_id ${k.apiId}).`
-    : 'עדיין אין מפתח אפליקציה: הזינו למטה מפתח משלכם כדי להתחבר.';
+  $('chaveStatus').textContent = k.source === 'user' ? `Using your own key (api_id ${k.apiId}).`
+    : k.source === 'builtin' ? `Using the key built into this copy (api_id ${k.apiId}).`
+    : 'No app key yet: enter your own below to be able to sign in.';
   $('chaveIntro').textContent = k.source === 'none'
-    ? 'גרסה זו אינה כוללת מפתח אפליקציה. רשמו מפתח משלכם באתר my.telegram.org (באזור API development tools) והזינו למטה api_id ו־api_hash.'
-    : 'Tele2Drive מתחברת ל־Telegram באמצעות מפתח אפליקציה (api_id ו־api_hash) שנרשם באתר my.telegram.org. גרסה זו כוללת מפתח מובנה, אך אפשר להשתמש במפתח משלכם.';
+    ? 'This build does not include an app key. Register your own at my.telegram.org (API development tools) and paste api_id and api_hash below.'
+    : 'Tele2Drive talks to Telegram with an app key (api_id and api_hash) registered at my.telegram.org. This build ships with one; you can use your own instead.';
   $('chaveDetalhes').open = k.source !== 'builtin';
   $('btLimparChave').disabled = k.source !== 'user';
 }
@@ -240,7 +240,7 @@ async function salvarChave(idEl, hashEl, botao, primeiraVez) {
   const id = $(idEl).value.trim();
   const hash = $(hashEl).value.trim();
   if (!id || !hash) return toast('יש למלא גם api_id וגם api_hash.', true);
-  if (!primeiraVez && !confirm('לשמור את מפתח האפליקציה? אם אתם מחוברים, תתבצע התנתקות ותצטרכו לסרוק שוב את קוד ה־QR.')) return;
+  if (!primeiraVez && !confirm('Save this app key? If you are signed in, you will be signed out and will have to scan the QR code again.')) return;
   const cartao = $(idEl).closest('.cartao');
   const erroEl = cartao && cartao.querySelector('.erro-inline');
   if (erroEl) erroEl.classList.add('oculto');
@@ -296,7 +296,7 @@ const limpaSenhas = () => ['cifraSenha1', 'cifraSenha2', 'cifraSenhaDesbloq', 'c
 $('btCifraLigar').onclick = async () => {
   if ($('cifraSenha1').value.length < 6) return toast('הסיסמה חייבת להכיל לפחות 6 תווים.', true);
   if ($('cifraSenha1').value !== $('cifraSenha2').value) return toast('שתי הסיסמאות אינן זהות.', true);
-  if (!confirm('רשמו את הסיסמה ושמרו אותה במקום בטוח. אם תשכחו אותה, לא ניתן יהיה לפתוח את הקבצים המוצפנים. להפעיל הצפנה?')) return;
+  if (!confirm('Write this password down somewhere safe. If you forget it, nobody can open the encrypted files. Turn on encryption?')) return;
   if (await chamar($('btCifraLigar'), 'cifraLigar', $('cifraSenha1').value)) { limpaSenhas(); toast('ההצפנה הופעלה.'); }
 };
 $('btCifraDesbloq').onclick = async () => {
@@ -314,21 +314,21 @@ $('btBackup').onclick = async () => { if (await chamar($('btBackup'), 'backup'))
 $('btDados').onclick = () => api.abrirDados();
 $('btLimparPrevias').onclick = async () => { if (await chamar($('btLimparPrevias'), 'limparPrevias')) toast('מטמון הקריאה נוקה.'); };
 $('btSair').onclick = async () => {
-  if (!confirm('להתנתק? הכונן ינותק. הקבצים יישארו בערוץ Telegram.')) return;
+  if (!confirm('Sign out? The drive will be unmounted. The files stay in the Telegram channel.')) return;
   await chamar($('btSair'), 'sair');
 };
 
 // ---------- sync ----------
 let conversas = null;
-const quando = (t) => (t ? חדשים Date(t).toLocaleString('en-US', { dateStyle: 'short', timeStyle: 'short' }) : '');
+const quando = (t) => (t ? new Date(t).toLocaleString('en-US', { dateStyle: 'short', timeStyle: 'short' }) : '');
 function renderSync(sy) {
   if (!sy) return;
   const st = $('syncStatus');
   if (sy.rodando) {
     const p = sy.progresso;
-    st.textContent = p ? `מסנכרן "${p.conversa}"... ${p.vistos} נבדקו, ${p.novos} חדשים` : 'Syncing...';
-  } else if (sy.ultimo) st.textContent = `סנכרון אחרון: ${quando(sy.ultimo)} · ${sy.marcadas} שיחות נבחרו`;
-  else st.textContent = sy.marcadas ? `${sy.marcadas} שיחות נבחרו. לחצו על סנכרון כעת.` : 'Not synced yet. Select the chats below and click Sync now.';
+    st.textContent = p ? `Syncing "${p.conversa}"... ${p.vistos} checked, ${p.novos} new` : 'הסנכרון מתבצע...';
+  } else if (sy.ultimo) st.textContent = `Last sync: ${quando(sy.ultimo)} · ${sy.marcadas} chat(s) selected`;
+  else st.textContent = sy.marcadas ? `${sy.marcadas} chat(s) selected. Click Sync now.` : 'עדיין לא בוצע סנכרון. בחרו את השיחות הרצויות ולחצו על סנכרון כעת.';
   $('syncBarra').classList.toggle('oculto', !sy.rodando);
   $('btSincronizar').disabled = !!sy.rodando;
   if (document.activeElement !== $('optSyncAuto')) $('optSyncAuto').checked = sy.auto;
@@ -340,7 +340,7 @@ function renderSync(sy) {
     $('syncHorario').value = sy.horario;
     atualizaAgenda();
   }
-  $('syncProxima').textContent = !sy.auto ? 'הסנכרון האוטומטי כבוי.' : !sy.marcadas ? 'יש לבחור לפחות שיחה אחת כדי שהסנכרון האוטומטי יפעל.' : sy.proxima ? `הסנכרון הבא: ${quando(Math.max(sy.proxima, Date.now()))}` : '';
+  $('syncProxima').textContent = !sy.auto ? 'הסנכרון האוטומטי כבוי.' : !sy.marcadas ? 'יש לבחור לפחות שיחה אחת כדי שהסנכרון האוטומטי יפעל.' : sy.proxima ? `Next sync: ${quando(Math.max(sy.proxima, Date.now()))}` : '';
   desenharPastas(sy.pastas || []);
 }
 let pastasAssin = '';
@@ -356,19 +356,19 @@ function desenharPastas(lista) {
     row.className = 'conv';
     row.innerHTML = '<span class="t"></span><span class="tag"></span>';
     row.querySelector('.t').textContent = p.path.slice(1) + (p.title && p.title !== p.path.slice(1) ? `  (channel "${p.title}")` : '');
-    row.querySelector('.tag').textContent = p.apagado ? 'הערוץ נמחק ב־Telegram' : p.off ? 'מחוץ לכונן' : `${p.arquivos} קבצים · מסונכרן`;
+    row.querySelector('.tag').textContent = p.apagado ? 'channel deleted on Telegram' : p.off ? 'out of the drive' : `${p.arquivos} file(s) · synced`;
     if (p.off && !p.apagado) {
       const b = document.createElement('button');
-      b.className = 'sec'; b.textContent = 'החזרה לכונן';
-      b.onclick = async () => { if (await chamar(b, 'reativarPasta', p.chave)) toast('התיקייה הוחזרה לכונן. הקבצים יופיעו עם טעינתם.'); };
+      b.className = 'sec'; b.textContent = 'Bring back';
+      b.onclick = async () => { if (await chamar(b, 'reativarPasta', p.chave)) toast('Folder back in the drive. The files show up as they load.'); };
       row.appendChild(b);
     }
     if (p.off || p.apagado) {
       const f = document.createElement('button');
-      f.className = 'sec'; f.textContent = 'הסרה מהרשימה';
+      f.className = 'sec'; f.textContent = 'Remove from list';
       f.onclick = async () => {
-        if (!confirm(`להסיר את "${p.path.slice(1)}" מהרשימה? ערוץ Telegram לא יושפע; אם הוא עדיין קיים, הקבצים יישארו בו.`)) return;
-        if (await chamar(f, 'esquecerPasta', p.chave)) toast('הוסר מהרשימה.');
+        if (!confirm(`Remove "${p.path.slice(1)}" from this list? The Telegram channel is not touched: if it still exists with files, they stay there.`)) return;
+        if (await chamar(f, 'esquecerPasta', p.chave)) toast('Removed from the list.');
       };
       row.appendChild(f);
     }
@@ -381,7 +381,7 @@ function desenharConversas() {
   const f = $('filtroConv').value.trim().toLowerCase();
   lista.innerHTML = '';
   const mostrar = conversas.filter((c) => !f || c.title.toLowerCase().includes(f));
-  if (!mostrar.length) { lista.innerHTML = '<p class="vazio">לא נמצאו שיחות.</p>'; return; }
+  if (!mostrar.length) { lista.innerHTML = '<p class="vazio">No chats found.</p>'; return; }
   for (const c of mostrar) {
     const el = document.createElement('label');
     el.className = 'conv';
@@ -394,9 +394,9 @@ function desenharConversas() {
   }
 }
 async function carregarConversas() {
-  $('listaConv').innerHTML = '<p class="vazio">טוען את השיחות שלכם...</p>';
+  $('listaConv').innerHTML = '<p class="vazio">Loading your chats...</p>';
   const r = await chamar(null, 'conversas');
-  if (!r) { $('listaConv').innerHTML = '<p class="vazio">לא ניתן לטעון את השיחות.</p>'; return; }
+  if (!r) { $('listaConv').innerHTML = '<p class="vazio">Could not load the chats.</p>'; return; }
   conversas = r;
   desenharConversas();
 }
@@ -414,12 +414,12 @@ function atualizaAgenda() {
 for (const id of ['syncModo', 'syncIntervalo', 'syncHorario']) $(id).addEventListener('input', () => { agendaMexida = true; atualizaAgenda(); });
 $('btSalvarAgenda').onclick = async () => {
   const r = await chamar($('btSalvarAgenda'), 'salvarSync', { conversas: [], auto: $('optSyncAuto').checked, modo: $('syncModo').value, intervaloMin: Number($('syncIntervalo').value), horario: $('syncHorario').value });
-  if (r) { agendaMexida = false; toast($('syncModo').value === 'horario' ? `התזמון נשמר: בכל יום בשעה ${$('syncHorario').value}.` : 'התזמון נשמר.'); }
+  if (r) { agendaMexida = false; toast($('syncModo').value === 'horario' ? `Schedule saved: every day at ${$('syncHorario').value}.` : 'התזמון נשמר.'); }
 };
 $('btSincronizar').onclick = async () => {
   if (conversas && !(await chamar($('btSincronizar'), 'salvarSync', { conversas: escolha() }))) return;
   if (conversas && !conversas.some((c) => c.on)) return toast('יש לבחור לפחות שיחה אחת.', true);
-  if (await chamar($('btSincronizar'), 'sincronizar')) toast('הסנכרון מתבצע... הקבצים יופיעו בתיקיית Telegram שבכונן.');
+  if (await chamar($('btSincronizar'), 'sincronizar')) toast('Syncing... the files show up in the Telegram folder of the drive.');
 };
 $('btBuscar').onclick = async () => {
   const r = await chamar($('btBuscar'), 'buscarMudancas');
@@ -429,21 +429,21 @@ $('btBuscar').onclick = async () => {
 api.aoMudarEstado(render);
 chamar(null, 'estado').then((s) => s && render(s));
 
-// --- חדשיםer version banner --------------------------------------------------------------------
+// --- newer version banner --------------------------------------------------------------------
 // The main process asks GitHub at most once a day and answers with { disponivel, versao, url }.
 // Nothing is downloaded automatically: the user gets a link to the release page.
 function mostrarAtualizacao(r) {
   const caixa = $('avisoAtualizacao');
   if (!caixa || !r || !r.disponivel) return;
   caixa.dataset.versao = r.versao;
-  $('txtAtualizacao').textContent = `גרסה ${r.versao} זמינה — הגרסה המותקנת היא ${r.atual}.`;
+  $('txtAtualizacao').textContent = `Version ${r.versao} is available — you have ${r.atual}.`;
   caixa.classList.remove('oculto');
 }
 async function checarAtualizacao(forcar = false, botao = null) {
   const r = await chamar(botao, 'verificarAtualizacao', forcar);
   if (!r) return;
   mostrarAtualizacao(r);
-  if (forcar && !r.disponivel) toast(`מותקנת אצלכם הגרסה העדכנית ביותר (v${r.atual}).`);
+  if (forcar && !r.disponivel) toast(`You are on the latest version (v${r.atual}).`);
 }
 $('btChecarAtualizacao').onclick = () => checarAtualizacao(true, $('btChecarAtualizacao'));
 $('btBaixarAtualizacao').onclick = () => chamar($('btBaixarAtualizacao'), 'abrirAtualizacao');
