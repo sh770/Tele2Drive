@@ -72,7 +72,7 @@ Tele2Drive יוצרת כונן וירטואלי ב-Windows, שמציג את הק
 
 ## בנייה מקוד המקור
 
-נדרשים Node.js 20 ומעלה ו-Windows.
+נדרשים Node.js 20 ומעלה, Windows ו-PowerShell 7 לצורך הורדה ואימות של רכיבי התמיכה.
 
 ```bash
 git clone https://github.com/sh770/Tele2Drive.git
