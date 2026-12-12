@@ -1,4 +1,4 @@
-// Inspects a packaged app.asar: confirms the English build and whether an app key is bundled.
+// Inspects a packaged app.asar: confirms the Hebrew build and whether an app key is bundled.
 //
 //   node build/verify-asar.js            personal build  (dist\win-unpacked, key expected)
 //   node build/verify-asar.js --public   public build    (dist-public\win-unpacked, no key)
@@ -31,8 +31,8 @@ console.log('build            :', pub ? 'public' : 'personal');
 console.log('asar             :', asarPath);
 console.log('files in asar    :', files.length);
 console.log('app key bundled  :', hasKey, pub ? '(must be false)' : '(must be true)');
-console.log('html lang        :', (html.match(/<html lang="([^"]+)"/) || [])[1]);
-console.log('english heading  :', html.includes('Sign in to'));
+console.log('שפת ממשק         :', (html.match(/<html lang="([^"]+)"/) || [])[1]);
+console.log('Hebrew heading   :', html.includes('התחברות אל'));
 console.log('key form present :', html.includes('id="btSalvarChave"'));
 console.log('login key form   :', html.includes('id="btSalvarChaveLogin"'));
 console.log('app.js locales   :', [...new Set(app.match(/toLocaleString\('([\w-]+)'/g) || [])].join(' '));
@@ -40,8 +40,8 @@ console.log('categories       :', (sync.match(/\['(Photos|Videos|Music|Documents
 console.log('name / version   :', pkg.name, pkg.version);
 console.log('variant marker   :', pkg.variant || '(none)');
 
-const ok = hasKey === !pub && (html.match(/<html lang="([^"]+)"/) || [])[1] === 'en'
-  && html.includes('Sign in to') && html.includes('id="btSalvarChave"') && !/pt-BR/.test(app);
+const ok = hasKey === !pub && (html.match(/<html lang="([^"]+)"/) || [])[1] === 'he'
+  && html.includes('התחברות אל') && html.includes('id="btSalvarChave"') && !/pt-BR/.test(app);
 console.log('');
 console.log(ok ? 'RESULT: OK' : 'RESULT: FAILED');
 process.exit(ok ? 0 : 1);
