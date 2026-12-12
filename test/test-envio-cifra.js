@@ -166,6 +166,20 @@ function get(port, p, range) {
   assert.ok(r.status === 200 && r.body.equals(segredo), 'abre normal pela unidade');
   r = await get(port, '/Pasta/segredo.pdf', 'bytes=7340039-7400000');
   assert.ok(r.status === 206 && r.body.equals(segredo.subarray(7340039, 7400001)), 'trecho do meio decifrado');
+  assert.strictEqual(n.parts[0].cx.v, 2, 'new encrypted uploads use authenticated GCM format');
+  assert.strictEqual(n.parts[0].size, segredo.length, 'index stores original plaintext size');
+  assert.strictEqual(n.parts[0].cipherSize, m.dados.length, 'index stores actual ciphertext size');
+  const originalCipher = m.dados; // שומרים את הנתונים התקינים כדי לשחזרם אחרי בדיקת הזיוף.
+  m.dados = Buffer.from(originalCipher); // יוצרים עותק שאפשר לשנות בבטחה.
+  m.dados[123] ^= 1; // משנים בית אחד בקובץ שהתקבל מ-Telegram.
+  await assert.rejects(async () => {
+    for await (const block of tg.readRange(n.parts[0], 0, 100)) void block; // מנסים לקרוא מידע ששונה.
+  }, /אימות שלמות הקובץ נכשל/); // הקריאה חייבת להיכשל לפני החזרת מידע.
+  m.dados = originalCipher; // מחזירים את הקובץ התקין להמשך הבדיקה.
+  const changedMeta = { ...n.parts[0], cx: { ...n.parts[0].cx, size: n.parts[0].cx.size + 1 } }; // מזייפים את גודל הקובץ.
+  await assert.rejects(async () => {
+    for await (const block of tg.readRange(changedMeta, 0, 100)) void block; // מנסים לפתוח מטא-נתונים ששונו.
+  }, /אימות שלמות הקובץ נכשל/); // גם שינוי מטא-נתונים חייב להיכשל.
   tg.chave = null;
   r = await get(port, '/Pasta/segredo.pdf');
   assert.strictEqual(r.status, 403, 'sem a senha neste PC: não abre');
