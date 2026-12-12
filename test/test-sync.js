@@ -8,7 +8,7 @@ const fs = require('fs');
 const { IndexStore } = require('../src/index-store');
 const { importarConversas, mesclarIndices, migrarCategorias, reconciliarMensagensPrincipal, categoria, nomeSeguro } = require('../src/sync');
 const { DriveServer } = require('../src/webdav');
-const { Api } = require('telegram');
+const { Api } = require('teleproto');
 const { infoMidia, TelegramStorage, INDEX_FILE_NAME } = require('../src/telegram');
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tdsync-'));
