@@ -33,6 +33,8 @@ assert.match(main, /fs\.unlinkSync\(path\.join\(dataDir, 'chave-local\.bin'\)\)/
 assert.match(main, /JSON\.stringify\(String\(process\.env\.TELEDISCO_SHOT_TAB\)\)/); // ערך בדיקת צילום מקודד לפני הזרקה ל-JavaScript.
 assert.match(mount, /RCLONE_WEBDAV_BEARER_TOKEN:\s*token/); // מעבירים את סיסמת ה-WebDAV בסביבת התהליך.
 assert.ok(!mount.includes('--webdav-bearer-token=')); // מונעים חשיפת ה-token בשורת הפקודה של rclone.
+assert.match(mount, /delete rcloneEnv\.TELEDISCO_API_HASH/); // לא מעבירים את סוד Telegram לתהליך rclone.
+assert.match(mount, /env: rcloneEnv/); // משתמשים בסביבת תהליך מסוננת ל-rclone.
 assert.match(webdav, /server\.listen\(port, '127\.0\.0\.1'/); // השרת המקומי אינו חשוף לרשת.
 assert.match(webdav, /auth !== `Bearer \$\{this\.token\}`/); // כל בקשת WebDAV דורשת Token.
 assert.match(publicBuild, /!src\/chave-api\.dat/); // גרסה ציבורית אינה כוללת מפתח Telegram מובנה.
