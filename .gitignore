@@ -12,6 +12,7 @@ Tele2Drive-dados/
 chave-local.bin
 config.json
 config.json.bak
+config.json.bak.tmp
 config.json.tmp
 registro.log*
 *.session
