@@ -15,7 +15,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: tele2drive-release-\${{ github.ref }}
+  group: tele2drive-release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -25,7 +25,7 @@ jobs:
       - name: Check out source
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: \${{ github.event_name == 'workflow_dispatch' && 'security-hardening' || github.ref }}
+          ref: ${{ github.event_name == 'workflow_dispatch' && 'security-hardening' || github.ref }}
           persist-credentials: false
 
       - name: Set up Node.js
@@ -71,10 +71,10 @@ jobs:
       - name: Create GitHub Release and upload EXE files
         shell: pwsh
         env:
-          GH_TOKEN: \${{ github.token }}
-          INPUT_TAG_NAME: \${{ inputs.tag_name }}
-          EVENT_NAME: \${{ github.event_name }}
-          REF_NAME: \${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG_NAME: ${{ inputs.tag_name }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
           if ($env:EVENT_NAME -eq "workflow_dispatch") {
             $tag = $env:INPUT_TAG_NAME.Trim()
@@ -85,7 +85,7 @@ jobs:
             throw "Invalid release tag: $tag"
           }
           $assets = @(
-            "\${{ steps.verify.outputs.setup }}"
-            "\${{ steps.verify.outputs.portable }}"
+            "${{ steps.verify.outputs.setup }}"
+            "${{ steps.verify.outputs.portable }}"
           )
           gh release create $tag $assets --repo "$env:GITHUB_REPOSITORY" --title "Tele2Drive $tag" --generate-notes --target security-hardening
