@@ -12,6 +12,7 @@ const preload = read('preload.js'); // גשר IPC.
 const html = read('renderer/index.html'); // מסמך הממשק.
 const app = read('renderer/app.js'); // קוד ממשק המשתמש.
 const mount = read('src/mount.js'); // תהליך חיבור הכונן.
+const engine = read('src/engine.js'); // מנוע ניהול ההצפנה והכונן.
 const updates = read('src/atualizacao.js'); // בדיקת גרסאות מול GitHub.
 const webdav = read('src/webdav.js'); // שרת הקבצים המקומי.
 const publicBuild = read('build/public.config.js'); // הגדרות ההפצה הציבורית.
@@ -33,11 +34,15 @@ assert.match(main, /fs\.writeFileSync\(backupTmp, txt\)/); // כתיבת הגי�
 assert.match(main, /fs\.renameSync\(backupTmp, configFile \+ '\.bak'\)/); // מחליפים גיבוי רק לאחר כתיבה מלאה.
 assert.match(main, /fs\.unlinkSync\(configFile \+ '\.bak'\)/); // מסירים גיבוי ישן שעלול להכיל סודות גלויים אם כתיבת הגיבוי נכשלה.
 assert.match(main, /fs\.unlinkSync\(path\.join\(dataDir, 'chave-local\.bin'\)\)/); // מפתח legacy מוסר לאחר המרה מוצלחת.
+assert.match(main, /cacheBlocked: !engine\._cacheModeAllowed\(\)/); // הממשק מקבל מידע על חסימת מטמון.
 assert.match(main, /JSON\.stringify\(String\(process\.env\.TELEDISCO_SHOT_TAB\)\)/); // ערך בדיקת צילום מקודד לפני הזרקה ל-JavaScript.
 assert.match(mount, /RCLONE_WEBDAV_BEARER_TOKEN:\s*token/); // מעבירים את סיסמת ה-WebDAV בסביבת התהליך.
 assert.ok(!mount.includes('--webdav-bearer-token=')); // מונעים חשיפת ה-token בשורת הפקודה של rclone.
 assert.match(mount, /delete rcloneEnv\.TELEDISCO_API_HASH/); // לא מעבירים את סוד Telegram לתהליך rclone.
 assert.match(mount, /env: rcloneEnv/); // משתמשים בסביבת תהליך מסוננת ל-rclone.
+assert.match(engine, /return !this\.config\.cifrar && !this\.index\.meta\.cifra/); // מטמון מושבת כאשר הוגדרה הצפנה או קיימים קבצים מוצפנים.
+assert.match(engine, /cacheUnsafe:/); // מצב מטמון לא בטוח מוצג למשתמש.
+assert.match(engine, /this\.config\.modoEnvio === 'cache' && this\.mounter\.letter/); // לא מפעילים הצפנה בזמן שכונן מטמון עדיין מחובר.
 assert.match(webdav, /server\.listen\(port, '127\.0\.0\.1'/); // השרת המקומי אינו חשוף לרשת.
 assert.match(webdav, /auth !== `Bearer \$\{this\.token\}`/); // כל בקשת WebDAV דורשת Token.
 assert.match(publicBuild, /!src\/chave-api\.dat/); // גרסה ציבורית אינה כוללת מפתח Telegram מובנה.
@@ -49,6 +54,7 @@ assert.match(html, /base-uri 'none'/); // מונעים שינוי כתובת ב�
 assert.match(html, /connect-src 'none'/); // חוסמים חיבורי רשת מתוך renderer.
 assert.match(html, /frame-src 'none'/); // חוסמים טעינת מסגרות.
 assert.match(html, /script-src 'self'/); // מאפשרים סקריפטים מקומיים בלבד.
+assert.match(html, /id="avisoCacheCifraDrive"/); // מוצגת אזהרה כאשר מטמון עלול להכיל תוכן מפוענח.
 
 assert.match(preload, /contextBridge\.exposeInMainWorld\('api'/); // חושפים API מצומצם בלבד.
 assert.doesNotMatch(preload, /ipcRenderer\.send\(/); // לא חושפים שליחת IPC כללית.
