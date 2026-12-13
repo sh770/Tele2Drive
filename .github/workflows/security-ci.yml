@@ -24,11 +24,6 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Refresh lockfile for dependency update
-        run: |
-          npm install --package-lock-only --ignore-scripts --no-audit
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          node -e "const l=require('./package-lock.json'); console.log('TELEPROTO_LOCK_ENTRY='+JSON.stringify({root:l.packages[''].dependencies.teleproto,entry:l.packages['node_modules/teleproto']}));"
       - name: Install locked dependencies
         run: npm ci
       - name: Verify patched build dependencies
