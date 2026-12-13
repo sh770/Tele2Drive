@@ -126,11 +126,14 @@ class Mounter {
       `--config=${this._emptyConf()}`,
     ];
     this.log('מתבצע חיבור באמצעות rclone אל', `${letter}:`, comCache ? '(עם מטמון בדיסק)' : '(העלאה ישירה, ללא מטמון בדיסק)');
+    const rcloneEnv = { ...process.env, TMPDIR: tmpRclone, TEMP: tmpRclone, TMP: tmpRclone, RCLONE_WEBDAV_BEARER_TOKEN: token }; // מכינים סביבת תהליך נפרדת ל-rclone.
+    delete rcloneEnv.TELEDISCO_API_HASH; // לא מעבירים את סוד מפתח Telegram לתהליך חיצוני.
+    delete rcloneEnv.TELEDISCO_API_ID; // גם מזהה האפליקציה אינו נחוץ ל-rclone.
     const proc = spawn(this.rclonePath, args, {
       windowsHide: true,
       stdio: ['ignore', 'pipe', 'pipe'],
       // Belt and braces: some rclone code paths use os.TempDir() instead of --temp-dir.
-      env: { ...process.env, TMPDIR: tmpRclone, TEMP: tmpRclone, TMP: tmpRclone, RCLONE_WEBDAV_BEARER_TOKEN: token }, // מעבירים את ה-token בסביבת התהליך ולא בשורת הפקודה.
+      env: rcloneEnv, // מעבירים רק את סביבת העבודה הדרושה ואת Token ה-WebDAV המקומי.
     });
     this.proc = proc;
     let lastErr = '';
