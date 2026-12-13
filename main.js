@@ -336,17 +336,21 @@ ipcMain.handle('validarChaveApi', wrap((id, hash) => validarChave(id, hash)));
 ipcMain.handle('salvarChaveApi', wrap((id, hash) => engine.setApiKey(id, hash)));
 ipcMain.handle('limparChaveApi', wrap(() => engine.clearApiKey()));
 const LOGIN_ITEM = { path: process.env.PORTABLE_EXECUTABLE_FILE || process.execPath, args: ['--oculto'] };
-ipcMain.handle('opcoes', wrap(() => ({
-  autoMount: config.autoMount !== false,
-  autoStart: app.getLoginItemSettings(LOGIN_ITEM).openAtLogin,
-  cacheSizeGB: config.cacheSizeGB || 10,
-  miniaturas: config.miniaturas !== false,
-  modoEnvio: config.modoEnvio === 'cache' ? 'cache' : 'direto',
-  cachePreviasMB: engine._limitePrevias(),
-  pastaCache: engine._pastaCache(),
-  pastaCachePadrao: !config.pastaCache,
-  portable: !!portableDir,
-})));
+ipcMain.handle('opcoes', wrap(() => {
+  const cacheBlocked = !engine._cacheModeAllowed(); // בודקים אם מטמון הדיסק עלול לשמור תוכן גלוי.
+  return {
+    autoMount: config.autoMount !== false,
+    autoStart: app.getLoginItemSettings(LOGIN_ITEM).openAtLogin,
+    cacheSizeGB: config.cacheSizeGB || 10,
+    miniaturas: config.miniaturas !== false,
+    modoEnvio: cacheBlocked ? 'direto' : (config.modoEnvio === 'cache' ? 'cache' : 'direto'),
+    cacheBlocked,
+    cachePreviasMB: engine._limitePrevias(),
+    pastaCache: engine._pastaCache(),
+    pastaCachePadrao: !config.pastaCache,
+    portable: !!portableDir,
+  };
+}));
 ipcMain.handle('salvarOpcoes', wrap(async (o) => {
   if ('autoMount' in o) config.autoMount = !!o.autoMount;
   if ('cacheSizeGB' in o) engine.setCacheSize(o.cacheSizeGB);
