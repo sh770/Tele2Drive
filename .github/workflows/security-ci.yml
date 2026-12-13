@@ -9,7 +9,7 @@ on:
       - hebrew
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   windows-tests:
@@ -22,19 +22,6 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Refresh npm lockfile when dependencies change
-        shell: pwsh
-        run: |
-          npm install --package-lock-only --ignore-scripts --no-audit
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          git diff --quiet -- package-lock.json
-          if ($LASTEXITCODE -ne 0) {
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add package-lock.json
-            git commit -m "chore: refresh npm lockfile"
-            git push
-          }
       - name: Install locked dependencies
         run: npm ci
       - name: Verify patched build dependencies
