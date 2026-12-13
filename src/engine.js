@@ -629,7 +629,7 @@ class Engine {
     }
     const usarCache = this.config.modoEnvio === 'cache'; // שומרים את מצב המטמון בפועל לפני החיבור.
     const r = await this.mounter.mount({ letter: this.config.letter || 'T', port: this.server.port, token: this.token, label: 'Tele2Drive', cacheSizeGB: this.config.cacheSizeGB, comCache: usarCache });
-    this._mountedWithCache = usarCache; // מתעדים אם rclone מחובר עם מטמון בדיסק.
+    this._mountedWithCache = usarCache && r.mode === 'rclone'; // מתעדים מטמון רק אם חיבור rclone בפועל משתמש בו.
     this.status = 'montado';
     if (r.mode === 'rclone' && this.config.miniaturas !== false) this.miniaturas.iniciar();
     this._limparDisco(r.mode === 'rclone' && this.config.modoEnvio === 'cache');
