@@ -1,0 +1,84 @@
+name: Dependency fix experiment
+
+on:
+  push:
+    branches:
+      - dependency-fix-experiment
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tele2drive-dependency-experiment
+  cancel-in-progress: false
+
+jobs:
+  windows-test:
+    runs-on: windows-latest
+    steps:
+      - name: Check out experiment branch
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Add scoped minimatch override and refresh lockfile
+        shell: pwsh
+        run: |
+          # מוסיפים override רק ל-minimatch של app-builder-lib, ולא לכל העץ.
+          node -e "const fs=require('node:fs'); const p=JSON.parse(fs.readFileSync('package.json','utf8')); p.overrides={...(p.overrides||{}), 'minimatch@^10.2.5':'^11.0.8'}; fs.writeFileSync('package.json', JSON.stringify(p,null,2)+'\n');"
+          # מרעננים את קובץ הנעילה בלי להריץ סקריפטים בזמן יצירתו.
+          npm install --package-lock-only --ignore-scripts
+
+      - name: Install refreshed locked dependencies
+        run: npm ci
+
+      - name: Record dependency audit results
+        shell: pwsh
+        run: |
+          # שומרים את דוח הביקורת ומציגים סיכום חומרה.
+          node -e "const cp=require('node:child_process'); const fs=require('node:fs'); const r=cp.spawnSync('npm.cmd',['audit','--json'],{encoding:'utf8'}); fs.writeFileSync('npm-audit-experiment.json',r.stdout||r.stderr||''); const j=JSON.parse(r.stdout); const v=j.metadata?.vulnerabilities||{}; console.log(JSON.stringify(v)); if ((v.high||0)>0 || (v.critical||0)>0) process.exit(1);"
+          # מוודאים שאין חולשות בתלויות הייצור.
+          npm audit --omit=dev
+
+      - name: Download Electron runtime
+        run: node node_modules/electron/install.js
+
+      - name: Download and verify official support binaries
+        shell: pwsh
+        run: |
+          ./build/download-vendor.ps1
+          npm run vendor:verify
+
+      - name: Run project tests
+        run: npm run test:ci
+
+      - name: Build Windows installer and portable package
+        run: npm run dist:public
+
+      - name: Verify both EXE artifacts
+        shell: pwsh
+        run: |
+          # בודקים שנוצרו בדיוק שני קובצי EXE, אחד להתקנה ואחד נייד.
+          $files = @(Get-ChildItem -Path "dist-public" -File -Filter "*.exe")
+          if ($files.Count -ne 2) { throw "Expected exactly two EXE files, found $($files.Count)." }
+          if (@($files | Where-Object { $_.Name -match "-setup\.exe$" }).Count -ne 1) { throw "Setup EXE is missing." }
+          if (@($files | Where-Object { $_.Name -match "-portable\.exe$" }).Count -ne 1) { throw "Portable EXE is missing." }
+          $files | ForEach-Object { Write-Host "$($_.Name) $($_.Length) bytes" }
+
+      - name: Upload experiment outputs
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: dependency-fix-experiment
+          path: |
+            package-lock.json
+            npm-audit-experiment.json
+            dist-public/*.exe
+          if-no-files-found: error
+          retention-days: 14
