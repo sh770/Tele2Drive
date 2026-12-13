@@ -221,6 +221,7 @@ $('btDesmontar').onclick = () => chamar($('btDesmontar'), 'desmontar');
 $('letra').addEventListener('focus', () => api.letras());
 
 let pastaCacheEscolhida; // undefined = unchanged; '' = default
+let modoEnvioAtual = 'direto'; // שומרים את מצב ההעלאה שנשמר בהגדרות.
 const modoEscolhido = () => (document.querySelector('input[name=modoEnvio]:checked') || {}).value || 'direto';
 const atualizaModo = () => $('lblCache').classList.toggle('oculto', modoEscolhido() !== 'cache');
 document.querySelectorAll('input[name=modoEnvio]').forEach((r) => r.addEventListener('change', atualizaModo));
@@ -231,7 +232,8 @@ async function carregarOpcoes() {
   $('optAutoStart').checked = o.autoStart;
   $('optCache').value = o.cacheSizeGB;
   $('optMiniaturas').checked = o.miniaturas;
-  document.querySelectorAll('input[name=modoEnvio]').forEach((r) => { r.checked = r.value === o.modoEnvio; });
+  modoEnvioAtual = o.modoEnvio; // שומרים את הערך שהיה מוגדר לפני השמירה.
+  document.querySelectorAll('input[name=modoEnvio]').forEach((r) => { r.checked = r.value === (o.cacheBlocked ? 'direto' : o.modoEnvio); });
   $('modoCache').disabled = !!o.cacheBlocked; // חוסמים בחירת מטמון כאשר קבצים מוצפנים עלולים להישמר מפוענחים.
   $('avisoCacheCifra').classList.toggle('oculto', !o.cacheBlocked); // מציגים הסבר על החסימה.
   const sel = $('optPrevias');
@@ -248,6 +250,7 @@ $('btPastaCache').onclick = async () => {
 $('btPastaPadrao').onclick = () => { pastaCacheEscolhida = ''; $('infoPastaCache').textContent = 'תיקיית ברירת מחדל (לחצו על שמירה)'; };
 $('btSalvarOpc').onclick = async () => {
   const o = { autoMount: $('optAutoMount').checked, autoStart: $('optAutoStart').checked, cacheSizeGB: Number($('optCache').value), miniaturas: $('optMiniaturas').checked, modoEnvio: modoEscolhido(), cachePreviasMB: Number($('optPrevias').value) };
+  if (modoEnvioAtual === 'cache' && o.modoEnvio === 'direto' && !confirm('לפני מעבר להעלאה ישירה, ודאו שכל ההעלאות והעריכות הסתיימו. שינוי מצב מנתק ומחבר מחדש את הכונן. להמשיך?')) return;
   if (pastaCacheEscolhida !== undefined) o.pastaCache = pastaCacheEscolhida;
   const r = await chamar($('btSalvarOpc'), 'salvarOpcoes', o);
   if (!r) return;
