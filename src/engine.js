@@ -137,11 +137,7 @@ class Engine {
   }
 
   _cacheModeAllowed() {
-    if (this.config.cifrar) return false; // לא שומרים עותקים מקומיים כאשר הצפנת העלאות פעילה.
-    for (const node of this.index.nodes.values()) {
-      if (node.type === 'file' && (node.parts || []).some((part) => part && (part.cx || part.cipherSize))) return false; // קובץ מוצפן מפוענח לפני שהוא נמסר ל-rclone.
-    }
-    return true;
+    return !this.config.cifrar && !this.index.meta.cifra; // אם הוגדרה הצפנה בחשבון, לא מאפשרים מטמון שעלול לשמור תוכן מפוענח.
   }
 
   _guardarChave(k) {
