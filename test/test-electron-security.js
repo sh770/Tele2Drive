@@ -40,7 +40,8 @@ assert.match(mount, /RCLONE_WEBDAV_BEARER_TOKEN:\s*token/); // מעבירים א
 assert.ok(!mount.includes('--webdav-bearer-token=')); // מונעים חשיפת ה-token בשורת הפקודה של rclone.
 assert.match(mount, /delete rcloneEnv\.TELEDISCO_API_HASH/); // לא מעבירים את סוד Telegram לתהליך rclone.
 assert.match(mount, /env: rcloneEnv/); // משתמשים בסביבת תהליך מסוננת ל-rclone.
-assert.match(engine, /return !this\.config\.cifrar && !this\.index\.meta\.cifra/); // מטמון מושבת כאשר הוגדרה הצפנה או קיימים קבצים מוצפנים.
+assert.match(engine, /return !this\.config\.cifrar && !this\._hasEncryptedFiles\(\)/); // מטמון מושבת כאשר הצפנה פעילה או קיימים קבצים מוצפנים.
+assert.match(engine, /part\.cx \|\| part\.cipherSize/); // מזהים קובץ מוצפן לפי מטא-נתוני החלקים.
 assert.match(engine, /cacheUnsafe:/); // מצב מטמון לא בטוח מוצג למשתמש.
 assert.match(engine, /this\.config\.modoEnvio === 'cache' && this\.mounter\.letter/); // לא מפעילים הצפנה בזמן שכונן מטמון עדיין מחובר.
 assert.match(webdav, /server\.listen\(port, '127\.0\.0\.1'/); // השרת המקומי אינו חשוף לרשת.
