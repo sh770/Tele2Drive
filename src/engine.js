@@ -189,7 +189,7 @@ class Engine {
   /** Outro computador: digita a senha para abrir os arquivos cifrados. */
   desbloquearCifra(senha) {
     if (!this.index.meta.cifra) throw new Error('No encrypted files in this account.');
-    if (this._mountedWithCache && this._hasEncryptedFiles()) throw new Error('כדי לפתוח קבצים מוצפנים, עברו תחילה למצב העלאה ישירה בהגדרות, שמרו והמתינו לחיבור מחדש של הכונן. מטמון הדיסק עלול לשמור עותקים מפוענחים.');
+    if (this._mountedWithCache && !this._cacheModeAllowed()) throw new Error('כדי לפתוח קבצים מוצפנים, עברו תחילה למצב העלאה ישירה בהגדרות, שמרו והמתינו לחיבור מחדש של הכונן. מטמון הדיסק עלול לשמור עותקים מפוענחים.');
     if (!this.mounter.letter && this.config.modoEnvio === 'cache') this.config.modoEnvio = 'direto'; // אם הכונן אינו מחובר, עוברים למצב ללא מטמון.
     this._guardarChave(cifra.abrirCofre(this.index.meta.cifra, senha));
     this.saveConfig(this.config);
