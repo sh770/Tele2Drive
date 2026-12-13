@@ -118,8 +118,14 @@ function saveConfig(cfg) {
   fs.writeFileSync(tmp, txt); // שומרים את הנתונים החדשים.
   fs.renameSync(tmp, configFile); // מחליפים את קובץ ההגדרות באופן אטומי ככל האפשר.
   const backupTmp = configFile + '.bak.tmp'; // מכינים קובץ זמני נפרד לגיבוי.
-  fs.writeFileSync(backupTmp, txt); // כותבים גם את הגיבוי; כשל כתיבה חייב להיות גלוי.
-  fs.renameSync(backupTmp, configFile + '.bak'); // מחליפים את הגיבוי רק לאחר שהכתיבה הושלמה.
+  try {
+    fs.writeFileSync(backupTmp, txt); // כותבים גיבוי מוצפן; כשל כתיבה חייב להיות גלוי.
+    fs.renameSync(backupTmp, configFile + '.bak'); // מחליפים את הגיבוי רק לאחר שהכתיבה הושלמה.
+  } catch (e) {
+    try { fs.unlinkSync(backupTmp); } catch {} // מסירים קובץ זמני חלקי.
+    try { fs.unlinkSync(configFile + '.bak'); } catch {} // מסירים גיבוי ישן שעלול להכיל סודות גלויים.
+    throw e; // לא מדווחים שהשמירה הושלמה אם הגיבוי לא הוחלף.
+  }
 }
 
 let win = null;
