@@ -1,0 +1,72 @@
+name: Dependency security audit
+
+on:
+  push:
+    branches:
+      - maintenance-hardening
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Run full and production-only security audits
+        shell: bash
+        run: |
+          npm audit --json > npm-audit.json || true
+          npm audit --omit=dev --json > npm-audit-production.json || true
+          npm audit fix --dry-run > npm-audit-fix-preview.txt 2>&1 || true
+          npm audit fix --dry-run --force > npm-audit-force-preview.txt 2>&1 || true
+          node <<'NODE'
+          const fs = require('node:fs');
+          for (const file of ['npm-audit.json', 'npm-audit-production.json']) {
+            const report = JSON.parse(fs.readFileSync(file, 'utf8'));
+            console.log(file, JSON.stringify(report.metadata?.vulnerabilities || {}));
+            for (const [name, item] of Object.entries(report.vulnerabilities || {})) {
+              console.log(JSON.stringify({
+                package: name,
+                severity: item.severity,
+                isDirect: item.isDirect,
+                range: item.range,
+                advisories: item.via,
+                fixAvailable: item.fixAvailable
+              }));
+            }
+          }
+          NODE
+          echo "=== Non-forced dry-run proposal ==="
+          cat npm-audit-fix-preview.txt
+          echo "=== Forced dry-run proposal (may include major downgrades) ==="
+          cat npm-audit-force-preview.txt
+
+      - name: Upload complete audit and fix-preview reports
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: npm-security-audit
+          path: |
+            npm-audit.json
+            npm-audit-production.json
+            npm-audit-fix-preview.txt
+            npm-audit-force-preview.txt
+          if-no-files-found: error
+          retention-days: 14
