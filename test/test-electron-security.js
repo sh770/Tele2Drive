@@ -40,7 +40,9 @@ assert.match(main, /const cacheBlocked = !engine\._cacheModeAllowed\(\)/); // ה
 assert.match(main, /JSON\.stringify\(String\(process\.env\.TELEDISCO_SHOT_TAB\)\)/); // ערך בדיקת צילום מקודד לפני הזרקה ל-JavaScript.
 assert.match(mount, /RCLONE_WEBDAV_BEARER_TOKEN:\s*token/); // מעבירים את סיסמת ה-WebDAV בסביבת התהליך.
 assert.ok(!mount.includes('--webdav-bearer-token=')); // מונעים חשיפת ה-token בשורת הפקודה של rclone.
-assert.match(mount, /delete rcloneEnv\.TELEDISCO_API_HASH/); // לא מעבירים את סוד Telegram לתהליך rclone.
+assert.match(mount, /const nomesAmbiente = \[/); // rclone מקבל רשימת משתני סביבה מצומצמת.
+assert.ok(!mount.includes('{ ...process.env')); // לא מעבירים סודות סביבתיים של Electron לתהליך rclone.
+assert.match(mount, /RCLONE_WEBDAV_BEARER_TOKEN: token/); // מעבירים רק את Token ה-WebDAV הנדרש.
 assert.match(mount, /env: rcloneEnv/); // משתמשים בסביבת תהליך מסוננת ל-rclone.
 assert.match(engine, /return !this\.config\.cifrar && !this\._hasEncryptedFiles\(\)/); // מטמון מושבת כאשר הצפנה פעילה או קיימים קבצים מוצפנים.
 assert.match(engine, /part\.cx \|\| part\.cipherSize/); // מזהים קובץ מוצפן לפי מטא-נתוני החלקים.
