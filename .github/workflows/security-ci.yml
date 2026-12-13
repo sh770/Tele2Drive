@@ -24,6 +24,13 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: Preview non-breaking lockfile updates
+        shell: pwsh
+        run: |
+          Copy-Item package-lock.json package-lock.before.json
+          npm install --package-lock-only --ignore-scripts --no-audit
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node -e "const fs=require('fs'); const old=JSON.parse(fs.readFileSync('package-lock.before.json','utf8')); const now=JSON.parse(fs.readFileSync('package-lock.json','utf8')); const changed=[]; for (const [p,v] of Object.entries(now.packages||{})) if (JSON.stringify(old.packages?.[p])!==JSON.stringify(v)) changed.push([p,v]); const removed=Object.keys(old.packages||{}).filter(p=>!(p in now.packages)); console.log('LOCK_DIFF='+JSON.stringify({root:now.packages[''],changed,removed}));"
       - name: Install locked dependencies
         run: npm ci
       - name: Verify patched build dependencies
