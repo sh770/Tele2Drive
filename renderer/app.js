@@ -231,6 +231,8 @@ async function carregarOpcoes() {
   $('optCache').value = o.cacheSizeGB;
   $('optMiniaturas').checked = o.miniaturas;
   document.querySelectorAll('input[name=modoEnvio]').forEach((r) => { r.checked = r.value === o.modoEnvio; });
+  $('modoCache').disabled = !!o.cacheBlocked; // חוסמים בחירת מטמון כאשר קבצים מוצפנים עלולים להישמר מפוענחים.
+  $('avisoCacheCifra').classList.toggle('oculto', !o.cacheBlocked); // מציגים הסבר על החסימה.
   const sel = $('optPrevias');
   if (![...sel.options].some((x) => Number(x.value) === o.cachePreviasMB)) sel.add(new Option(`${o.cachePreviasMB} MB`, String(o.cachePreviasMB)));
   sel.value = String(o.cachePreviasMB);
@@ -314,6 +316,14 @@ $('btLimparChave').onclick = async () => {
 // ---------- optional encryption ----------
 function renderCifra(c) {
   if (!c) return;
+  const cacheRadio = $('modoCache'); // אפשרות מטמון העלאה מקומי.
+  const cacheBloqueado = !!(c.existe || c.ligado); // הצפנה או קבצים מוצפנים מחייבים העלאה ישירה.
+  if (cacheRadio) cacheRadio.disabled = cacheBloqueado; // חוסמים מטמון שעלול להכיל תוכן מפוענח.
+  if (cacheBloqueado) {
+    $('avisoCacheCifra').classList.remove('oculto'); // מסבירים מדוע המטמון אינו זמין.
+    const direto = document.querySelector('input[name="modoEnvio"][value="direto"]');
+    if (direto) direto.checked = true; // בוחרים מצב בטוח בממשק.
+  } else if (cacheRadio) $('avisoCacheCifra').classList.add('oculto');
   $('cifraNova').classList.toggle('oculto', c.existe);
   $('cifraDesbloq').classList.toggle('oculto', !c.precisaSenha);
   $('cifraAtiva').classList.toggle('oculto', !(c.existe && c.desbloqueada));
@@ -327,14 +337,14 @@ $('btCifraLigar').onclick = async () => {
   if ($('cifraSenha1').value.length < 6) return toast('הסיסמה חייבת להכיל לפחות 6 תווים.', true);
   if ($('cifraSenha1').value !== $('cifraSenha2').value) return toast('שתי הסיסמאות אינן זהות.', true);
   if (!confirm('Write this password down somewhere safe. If you forget it, nobody can open the encrypted files. Turn on encryption?')) return;
-  if (await chamar($('btCifraLigar'), 'cifraLigar', $('cifraSenha1').value)) { limpaSenhas(); toast('ההצפנה הופעלה.'); }
+  if (await chamar($('btCifraLigar'), 'cifraLigar', $('cifraSenha1').value)) { limpaSenhas(); toast('ההצפנה הופעלה.'); await carregarOpcoes(); }
 };
 $('btCifraDesbloq').onclick = async () => {
-  if (await chamar($('btCifraDesbloq'), 'cifraDesbloquear', $('cifraSenhaDesbloq').value)) { limpaSenhas(); toast('הסיסמה אושרה: כעת ניתן לפתוח כאן את הקבצים המוצפנים.'); }
+  if (await chamar($('btCifraDesbloq'), 'cifraDesbloquear', $('cifraSenhaDesbloq').value)) { limpaSenhas(); toast('הסיסמה אושרה: כעת ניתן לפתוח כאן את הקבצים המוצפנים.'); await carregarOpcoes(); }
 };
 $('optCifrar').onchange = async () => {
   const r = await chamar(null, $('optCifrar').checked ? 'cifraLigar' : 'cifraDesligar', '');
-  if (r) toast($('optCifrar').checked ? 'הקבצים הבאים יוצפנו.' : 'ההצפנה כבויה עבור ההעלאות הבאות.');
+  if (r) { toast($('optCifrar').checked ? 'הקבצים הבאים יוצפנו.' : 'ההצפנה כבויה עבור ההעלאות הבאות.'); await carregarOpcoes(); }
 };
 $('btCifraTrocar').onclick = async () => {
   if ($('cifraNova1').value !== $('cifraNova2').value) return toast('שתי הסיסמאות החדשות אינן זהות.', true);
