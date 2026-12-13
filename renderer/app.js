@@ -117,6 +117,7 @@ function render(s) {
   $('nUso').textContent = fmt(s.stats.bytes);
   $('nModo').textContent = m ? (m.mode === 'rclone' ? 'מלא' : 'מובנה') : '—';
   $('avisoWinfsp').classList.toggle('oculto', s.winfsp);
+  $('avisoCacheCifraDrive').classList.toggle('oculto', !s.cacheUnsafe); // מתריעים אם מטמון פעיל עלול להכיל תוכן מפוענח.
   if (s.channel) $('nomeCanal').textContent = s.channel.title;
   const mi = s.miniaturas;
   $('infoMiniaturas').textContent = !mi || !mi.ligado ? 'כבוי.' : !s.mounted ? 'הפעולה מתחילה כאשר הכונן מחובר.'
