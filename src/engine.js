@@ -53,6 +53,7 @@ class Engine {
     this.user = null;
     // reconectando | desconectado | aguardando-qr | aguardando-codigo | aguardando-senha | conectado | montado
     this.status = this.config.session && this._api() ? 'reconectando' : 'desconectado';
+    this._mountedWithCache = false; // שומרים את מצב המטמון שבו הכונן חובר בפועל.
     this._backupTimer = null;
     this._backingUp = false;
     this.index.onChange = () => { this._scheduleBackup(); this._emit(); };
@@ -82,7 +83,7 @@ class Engine {
       letter: this.config.letter || 'T',
       cacheSizeGB: this.config.cacheSizeGB || 10,
       modoEnvio: this.config.modoEnvio === 'cache' ? 'cache' : 'direto',
-      cacheUnsafe: !!(this.mounter.letter && this.config.modoEnvio === 'cache' && !this._cacheModeAllowed()),
+      cacheUnsafe: !!(this._mountedWithCache && !this._cacheModeAllowed()),
       pastaCache: this._pastaCache(),
       cachePreviasMB: this._limitePrevias(),
       cifra: this._cifraInfo(),
@@ -626,7 +627,9 @@ class Engine {
       const pref = this.config.letter || 'T';
       if (!livres.includes(pref) && livres.length) { this.config.letter = livres.includes('T') ? 'T' : livres[livres.length - 1]; this.saveConfig(this.config); }
     }
-    const r = await this.mounter.mount({ letter: this.config.letter || 'T', port: this.server.port, token: this.token, label: 'Tele2Drive', cacheSizeGB: this.config.cacheSizeGB, comCache: this.config.modoEnvio === 'cache' });
+    const usarCache = this.config.modoEnvio === 'cache'; // שומרים את מצב המטמון בפועל לפני החיבור.
+    const r = await this.mounter.mount({ letter: this.config.letter || 'T', port: this.server.port, token: this.token, label: 'Tele2Drive', cacheSizeGB: this.config.cacheSizeGB, comCache: usarCache });
+    this._mountedWithCache = usarCache; // מתעדים אם rclone מחובר עם מטמון בדיסק.
     this.status = 'montado';
     if (r.mode === 'rclone' && this.config.miniaturas !== false) this.miniaturas.iniciar();
     this._limparDisco(r.mode === 'rclone' && this.config.modoEnvio === 'cache');
@@ -658,6 +661,7 @@ class Engine {
   async unmount() {
     this.miniaturas.parar();
     await this.mounter.unmount();
+    this._mountedWithCache = false; // הכונן כבר אינו משתמש במטמון המקומי.
     if (this.status === 'montado') this.status = 'conectado';
     this.log('Drive unmounted.');
     this._emit();
