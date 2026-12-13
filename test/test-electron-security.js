@@ -28,6 +28,8 @@ assert.match(main, /isAllowedExternalUrl\(url\)/); // קישורים חיצונ�
 assert.match(main, /will-redirect/); // הפניות בתוך החלון חסומות.
 assert.match(main, /await verifyWinFsp\(winfspMsi\)/); // MSI נבדק לפני הרצה מתוך האפליקציה.
 assert.match(main, /if \(dpapiAvailable\) precisaMigrar = true/); // סודות legacy גלויים מוצפנים מיד כש-DPAPI זמין.
+assert.match(main, /precisaLimpar = true/); // אם DPAPI חסר, סודות גלויים מוסרים במקום להישאר חשופים.
+assert.match(main, /startsWith\('l1:'\) && !dpapiAvailable/); // סודות legacy מוצפנים אינם נטענים בלי DPAPI.
 assert.match(main, /startsWith\('l1:'\) && dpapiAvailable/); // גם הצפנה ישנה עם מפתח מקומי מומרת ל-DPAPI.
 assert.match(main, /saveConfig\(cfg\)/); // קובץ ההגדרות והגיבוי נשמרים לאחר ההצפנה.
 assert.match(main, /fs\.writeFileSync\(backupTmp, txt\)/); // כתיבת הגיבוי חייבת להצליח לפני סיום המיגרציה.
