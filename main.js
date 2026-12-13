@@ -96,6 +96,7 @@ function loadConfig() {
       }
     } catch (e) {
       registrar('לא ניתן להשלים הצפנת סודות ישנים: ' + e.message); // מתעדים כשל בלי לרשום ערכים רגישים.
+      registrar('אזהרה: בדקו שגם config.json.bak אינו מכיל סודות גלויים לפני העתקה או גיבוי של תיקיית הנתונים.'); // מזהירים מפני גיבוי ישן שלא עודכן.
     }
   }
   return cfg; // מחזירים הגדרות לשימוש המנוע.
@@ -115,8 +116,10 @@ function saveConfig(cfg) {
   const txt = JSON.stringify(out, null, 2); // ממירים את ההגדרות ל-JSON.
   const tmp = configFile + '.tmp'; // כותבים קודם לקובץ זמני.
   fs.writeFileSync(tmp, txt); // שומרים את הנתונים החדשים.
-  fs.renameSync(tmp, configFile); // מחליפים את הקובץ באופן אטומי ככל האפשר.
-  try { fs.writeFileSync(configFile + '.bak', txt); } catch {} // מעדכנים גם עותק גיבוי.
+  fs.renameSync(tmp, configFile); // מחליפים את קובץ ההגדרות באופן אטומי ככל האפשר.
+  const backupTmp = configFile + '.bak.tmp'; // מכינים קובץ זמני נפרד לגיבוי.
+  fs.writeFileSync(backupTmp, txt); // כותבים גם את הגיבוי; כשל כתיבה חייב להיות גלוי.
+  fs.renameSync(backupTmp, configFile + '.bak'); // מחליפים את הגיבוי רק לאחר שהכתיבה הושלמה.
 }
 
 let win = null;
