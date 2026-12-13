@@ -43,7 +43,7 @@ jobs:
         shell: pwsh
         run: |
           # שומרים את דוח הביקורת ומציגים סיכום חומרה.
-          node -e "const cp=require('node:child_process'); const fs=require('node:fs'); const r=cp.spawnSync('npm.cmd',['audit','--json'],{encoding:'utf8'}); fs.writeFileSync('npm-audit-experiment.json',r.stdout||r.stderr||''); const j=JSON.parse(r.stdout); const v=j.metadata?.vulnerabilities||{}; console.log(JSON.stringify(v)); if ((v.high||0)>0 || (v.critical||0)>0) process.exit(1);"
+          node -e "const cp=require('node:child_process'); const fs=require('node:fs'); const r=cp.spawnSync('npm.cmd',['audit','--json'],{encoding:'utf8',shell:true,maxBuffer:50*1024*1024}); if(r.error) throw r.error; const raw=r.stdout||''; if(!raw.trim()) throw new Error('npm audit returned no JSON output: '+(r.stderr||'no stderr')); fs.writeFileSync('npm-audit-experiment.json',raw); const j=JSON.parse(raw); const v=j.metadata?.vulnerabilities; if(!v) throw new Error('npm audit JSON has no vulnerability metadata'); console.log('Full audit summary:',JSON.stringify(v)); if ((v.high||0)>0 || (v.critical||0)>0) process.exit(1);"
           # מוודאים שאין חולשות בתלויות הייצור.
           npm audit --omit=dev
 
