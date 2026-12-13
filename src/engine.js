@@ -82,6 +82,7 @@ class Engine {
       letter: this.config.letter || 'T',
       cacheSizeGB: this.config.cacheSizeGB || 10,
       modoEnvio: this.config.modoEnvio === 'cache' ? 'cache' : 'direto',
+      cacheUnsafe: !!(this.mounter.letter && this.config.modoEnvio === 'cache' && !this._cacheModeAllowed()),
       pastaCache: this._pastaCache(),
       cachePreviasMB: this._limitePrevias(),
       cifra: this._cifraInfo(),
@@ -605,12 +606,12 @@ class Engine {
 
   async mount(letter) {
     if (!this.server) throw new Error('Sign in to Telegram first.');
+    if (this.mounter.letter) return this.state();
     if (this.config.modoEnvio === 'cache' && !this._cacheModeAllowed()) {
       this.config.modoEnvio = 'direto'; // לא מאפשרים מטמון מקומי כאשר יש תוכן מוצפן.
       this.saveConfig(this.config);
       this.log('הכונן יתחבר במצב העלאה ישירה: מטמון בדיסק עלול להכיל קבצים מפוענחים.');
     }
-    if (this.mounter.letter) return this.state();
     if (letter) { this.config.letter = letter; this.saveConfig(this.config); }
     else {
       // automático: usa a letra salva (padrão T) ou a primeira livre a partir do fim
