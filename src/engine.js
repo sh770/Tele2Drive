@@ -157,7 +157,7 @@ class Engine {
   /** Liga a criptografia dos próximos envios. 1ª vez cria a chave; depois só confere a senha. */
   async ligarCifra(senha) {
     if (!this.tg) throw new Error('Sign in to Telegram first.');
-    if (this.config.modoEnvio === 'cache' && this.mounter.letter) throw new Error('כדי להפעיל הצפנה, עברו תחילה למצב העלאה ישירה בהגדרות, שמרו והמתינו לחיבור מחדש של הכונן. מטמון הדיסק עלול לשמור קבצים לפני הצפנתם.');
+    if (this._mountedWithCache) throw new Error('כדי להפעיל הצפנה, עברו תחילה למצב העלאה ישירה בהגדרות, שמרו והמתינו לחיבור מחדש של הכונן. מטמון הדיסק עלול לשמור קבצים לפני הצפנתם.');
     if (this.config.modoEnvio === 'cache') this.config.modoEnvio = 'direto'; // אם הכונן אינו מחובר, עוברים ישירות למצב הבטוח.
     await this.buscarMudancas().catch(() => {}); // outro PC pode já ter criado a chave
     let k;
@@ -189,8 +189,8 @@ class Engine {
   /** Outro computador: digita a senha para abrir os arquivos cifrados. */
   desbloquearCifra(senha) {
     if (!this.index.meta.cifra) throw new Error('No encrypted files in this account.');
-    if (this.config.modoEnvio === 'cache' && this.mounter.letter) throw new Error('כדי לפתוח קבצים מוצפנים, עברו תחילה למצב העלאה ישירה בהגדרות, שמרו והמתינו לחיבור מחדש של הכונן. מטמון הדיסק עלול לשמור עותקים מפוענחים.');
-    if (this.config.modoEnvio === 'cache') this.config.modoEnvio = 'direto'; // אם הכונן אינו מחובר, עוברים למצב ללא מטמון.
+    if (this._mountedWithCache && this._hasEncryptedFiles()) throw new Error('כדי לפתוח קבצים מוצפנים, עברו תחילה למצב העלאה ישירה בהגדרות, שמרו והמתינו לחיבור מחדש של הכונן. מטמון הדיסק עלול לשמור עותקים מפוענחים.');
+    if (!this.mounter.letter && this.config.modoEnvio === 'cache') this.config.modoEnvio = 'direto'; // אם הכונן אינו מחובר, עוברים למצב ללא מטמון.
     this._guardarChave(cifra.abrirCofre(this.index.meta.cifra, senha));
     this.saveConfig(this.config);
     this.log('Encryption password accepted: the encrypted files open on this computer now.');
