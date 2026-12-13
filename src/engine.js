@@ -134,11 +134,18 @@ class Engine {
   _cifraInfo() {
     const cofre = this.index.meta.cifra;
     const temChave = !!(this.tg && this.tg.chave);
-    return { ligado: !!this.config.cifrar && temChave, existe: !!cofre, desbloqueada: temChave, precisaSenha: !!cofre && !temChave };
+    return { ligado: !!this.config.cifrar && temChave, existe: !!cofre, desbloqueada: temChave, precisaSenha: !!cofre && !temChave, hasEncryptedFiles: this._hasEncryptedFiles() };
+  }
+
+  _hasEncryptedFiles() {
+    for (const node of this.index.nodes.values()) {
+      if (node.type === 'file' && (node.parts || []).some((part) => part && (part.cx || part.cipherSize))) return true; // מזהים חלקים שהועלו כשהצפנה הייתה פעילה.
+    }
+    return false;
   }
 
   _cacheModeAllowed() {
-    return !this.config.cifrar && !this.index.meta.cifra; // אם הוגדרה הצפנה בחשבון, לא מאפשרים מטמון שעלול לשמור תוכן מפוענח.
+    return !this.config.cifrar && !this._hasEncryptedFiles(); // לא מאפשרים מטמון בזמן הצפנה או כאשר קיימים קבצים מוצפנים.
   }
 
   _guardarChave(k) {
