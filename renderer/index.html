@@ -177,7 +177,8 @@
       <label class="chave"><input type="checkbox" id="optAutoStart"> הפעלה עם Windows (ממוזערת לאזור ההודעות)</label>
       <h2>אופן העתקת קבצים ל־Telegram</h2>
       <label class="chave opcao"><input type="radio" name="modoEnvio" value="direto"><span><b>העלאה ישירה (מומלץ)</b><br><small>The file goes straight to Telegram while you copy. Nothing is stored on drive C:. The Windows copy window moves at the real upload pace, so it can take longer.</small></span></label>
-      <label class="chave opcao"><input type="radio" name="modoEnvio" value="cache"><span><b>באמצעות מטמון בדיסק</b><br><small>The copy finishes fast and the upload continues in the background. It also lets you edit files right on the drive (Word, Excel). It uses space in the cache folder.</small></span></label>
+      <label class="chave opcao"><input id="modoCache" type="radio" name="modoEnvio" value="cache"><span><b>באמצעות מטמון בדיסק</b><br><small>The copy finishes fast and the upload continues in the background. It also lets you edit files right on the drive (Word, Excel). It uses space in the cache folder.</small></span></label>
+      <p class="dica oculto" id="avisoCacheCifra">מטמון בדיסק עלול לשמור עותקים לא מוצפנים לפני ההעלאה או אחרי הפענוח. כאשר הצפנת קבצים פעילה או שקיימים קבצים מוצפנים, האפשרות מושבתת. השתמשו בהעלאה ישירה.</p>
       <label id="lblCache" class="oculto">גודל מטמון העלאה מרבי (GB)<input id="optCache" type="number" min="1" max="500"></label>
       <h2>מטמון קריאה (סמלים ותמונות ממוזערות)</h2>
       <p class="dica">Stores only the beginning of each file (what Windows uses for thumbnails and file information), so folders open fast. Choose how much space it may use.</p>
