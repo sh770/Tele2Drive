@@ -13,6 +13,8 @@ const html = read('renderer/index.html'); // מסמך הממשק.
 const app = read('renderer/app.js'); // קוד ממשק המשתמש.
 const mount = read('src/mount.js'); // תהליך חיבור הכונן.
 const updates = read('src/atualizacao.js'); // בדיקת גרסאות מול GitHub.
+const webdav = read('src/webdav.js'); // שרת הקבצים המקומי.
+const publicBuild = read('build/public.config.js'); // הגדרות ההפצה הציבורית.
 
 assert.match(main, /contextIsolation:\s*true/); // מחייבים בידוד הקשר.
 assert.match(main, /nodeIntegration:\s*false/); // מונעים גישת Node מתוך renderer.
@@ -31,6 +33,9 @@ assert.match(main, /fs\.unlinkSync\(path\.join\(dataDir, 'chave-local\.bin'\)\)/
 assert.match(main, /JSON\.stringify\(String\(process\.env\.TELEDISCO_SHOT_TAB\)\)/); // ערך בדיקת צילום מקודד לפני הזרקה ל-JavaScript.
 assert.match(mount, /RCLONE_WEBDAV_BEARER_TOKEN:\s*token/); // מעבירים את סיסמת ה-WebDAV בסביבת התהליך.
 assert.ok(!mount.includes('--webdav-bearer-token=')); // מונעים חשיפת ה-token בשורת הפקודה של rclone.
+assert.match(webdav, /server\.listen\(port, '127\.0\.0\.1'/); // השרת המקומי אינו חשוף לרשת.
+assert.match(webdav, /auth !== `Bearer \$\{this\.token\}`/); // כל בקשת WebDAV דורשת Token.
+assert.match(publicBuild, /!src\/chave-api\.dat/); // גרסה ציבורית אינה כוללת מפתח Telegram מובנה.
 assert.match(updates, /destino\.hostname !== 'api\.github\.com'/); // בקשות עדכון מוגבלות לשרת GitHub API.
 assert.match(updates, /redirect\.hostname !== 'api\.github\.com'/); // גם הפניות מוגבלות לאותו שרת.
 
