@@ -60,33 +60,46 @@ function loadConfig() {
   const raw = lerArquivoConfig(); // קוראים את ההגדרות הגולמיות מהדיסק.
   const cfg = { ...raw }; // יוצרים עותק עבודה.
   let precisaMigrar = false; // מסמנים סודות ישנים שדורשים שמירה מחדש.
+  let precisaLimpar = false; // מסמנים סודות גלויים שיש להסיר אם DPAPI אינו זמין.
   const dpapiAvailable = safeStorage.isEncryptionAvailable(); // בודקים פעם אחת אם DPAPI זמין.
   registrar(`--- הפעלה v${app.getVersion()} (${app.isPackaged ? 'מותקן' : 'פיתוח'}) נתונים=${dataDir} הצפנה=${dpapiAvailable}`); // מתעדים זמינות DPAPI.
   for (const k of SECRET_KEYS) {
     if (raw[k + 'Enc']) {
+      if (raw[k] && !dpapiAvailable) precisaLimpar = true; // מסירים שדה גלוי כפול גם אם אין אפשרות לפענח כרגע.
       if (String(raw[k + 'Enc']).startsWith('l1:') && dpapiAvailable) precisaMigrar = true; // ממירים גם הצפנה ישנה למנגנון DPAPI.
       if (raw[k] && dpapiAvailable) precisaMigrar = true; // מסירים גם שדה גלוי כפול אם נשאר מקובץ ישן.
-      try {
-        cfg[k] = secretStore.decrypt(raw[k + 'Enc'], k); // מפענחים DPAPI או פורמט legacy קיים.
-        registrar(`${k}: נקרא (${cfg[k].length})`); // מתעדים קריאה בלי לרשום את הסוד.
-      } catch (e) {
-        cfg[k] = ''; // לא משתמשים בסוד שלא הצלחנו לפענח.
-        naoLidos[k] = raw[k + 'Enc']; // שומרים את הערך המוצפן כדי לא למחוק אותו.
-        registrar(`${k}: הפענוח נכשל (הערך נשמר בקובץ): ${e.message}`); // מתעדים את סיבת הכשל.
+      if (String(raw[k + 'Enc']).startsWith('l1:') && !dpapiAvailable) {
+        cfg[k] = ''; // לא משתמשים בסוד legacy בלי הגנת DPAPI זמינה.
+        naoLidos[k] = raw[k + 'Enc']; // משמרים את הערך המוצפן עד שניתן יהיה להמירו.
+        registrar(`${k}: DPAPI אינו זמין; הסוד הישן נשמר מוצפן אך לא נטען.`);
+      } else {
+        try {
+          cfg[k] = secretStore.decrypt(raw[k + 'Enc'], k); // מפענחים DPAPI או פורמט legacy קיים.
+          registrar(`${k}: נקרא (${cfg[k].length})`); // מתעדים קריאה בלי לרשום את הסוד.
+        } catch (e) {
+          cfg[k] = ''; // לא משתמשים בסוד שלא הצלחנו לפענח.
+          naoLidos[k] = raw[k + 'Enc']; // שומרים את הערך המוצפן כדי לא למחוק אותו.
+          registrar(`${k}: הפענוח נכשל (הערך נשמר בקובץ): ${e.message}`); // מתעדים את סיבת הכשל.
+        }
       }
       delete cfg[k + 'Enc']; // שומרים במבנה העבודה רק את הערך המפוענח.
     } else if (raw[k]) {
       registrar(`${k}: נמצא סוד ישן בטקסט גלוי`); // מתעדים סוד ישן בלי לחשוף את ערכו.
       if (dpapiAvailable) precisaMigrar = true; // מבצעים הצפנה מיידית אם DPAPI זמין.
-      else registrar(`אזהרה: DPAPI אינו זמין; ${k} נשאר זמנית בטקסט גלוי.`); // מזהירים שהסוד הישן עדיין אינו מוצפן.
+      else {
+        cfg[k] = ''; // לא משתמשים בסוד גלוי כאשר DPAPI אינו זמין.
+        precisaLimpar = true; // מסירים אותו מהקובץ ומהגיבוי.
+        registrar(`אזהרה: DPAPI אינו זמין; ${k} הוסר מהטעינה ויימחק מההגדרות. יהיה צורך להתחבר מחדש.`);
+      }
     }
   }
-  if (precisaMigrar) {
+  if (precisaMigrar || precisaLimpar) {
     try {
       saveConfig(cfg); // כותבים מחדש את ההגדרות כך שהסודות יישמרו מוצפנים גם בקובץ הגיבוי.
-      registrar('סודות ישנים הוצפנו אוטומטית באמצעות Windows DPAPI.');
+      if (precisaMigrar) registrar('סודות ישנים הוצפנו אוטומטית באמצעות Windows DPAPI.');
+      if (precisaLimpar) registrar('סודות גלויים הוסרו מההגדרות כי DPAPI אינו זמין; התחברו מחדש לאחר ש-DPAPI יהיה זמין.');
       const hasUnreadLegacy = Object.values(naoLidos).some((value) => String(value).startsWith('l1:')); // בודקים אם נשאר סוד ישן שלא הצלחנו לפענח.
-      if (!hasUnreadLegacy) {
+      if (precisaMigrar && !hasUnreadLegacy) {
         try {
           fs.unlinkSync(path.join(dataDir, 'chave-local.bin')); // מסירים את המפתח המקומי לאחר שכל סודות legacy הומרו.
           registrar('מפתח ההצפנה המקומי הישן הוסר לאחר ההמרה ל-DPAPI.');
