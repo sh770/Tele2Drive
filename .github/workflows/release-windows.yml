@@ -2,6 +2,8 @@ name: Build and publish Windows release
 
 on:
   push:
+    branches:
+      - security-hardening
     tags:
       - "v*"
 
@@ -19,7 +21,7 @@ jobs:
       - name: Check out source
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: ${{ github.ref }}
+          ref: ${{ github.sha }}
           persist-credentials: false
 
       - name: Set up Node.js
@@ -62,13 +64,18 @@ jobs:
           "setup=$($setup[0].FullName)" >> $env:GITHUB_OUTPUT
           "portable=$($portable[0].FullName)" >> $env:GITHUB_OUTPUT
 
-      - name: Create GitHub Release and upload EXE files
+      - name: Upload EXE files to GitHub Release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
         run: |
-          $tag = $env:REF_NAME
+          if ($env:REF_TYPE -eq "branch") {
+            $tag = "v0.11.1"
+          } else {
+            $tag = $env:REF_NAME
+          }
           if ($tag -notmatch '^v\d+\.\d+\.\d+([-.][0-9A-Za-z.-]+)?$') {
             throw "Invalid release tag: $tag"
           }
@@ -76,4 +83,9 @@ jobs:
             "${{ steps.verify.outputs.setup }}"
             "${{ steps.verify.outputs.portable }}"
           )
-          gh release create $tag $assets --repo "$env:GITHUB_REPOSITORY" --title "Tele2Drive $tag" --generate-notes --target security-hardening
+          gh release view $tag --repo "$env:GITHUB_REPOSITORY" 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag $assets --repo "$env:GITHUB_REPOSITORY" --clobber
+          } else {
+            gh release create $tag $assets --repo "$env:GITHUB_REPOSITORY" --title "Tele2Drive $tag" --generate-notes --target security-hardening
+          }
