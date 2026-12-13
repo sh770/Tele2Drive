@@ -45,7 +45,7 @@ assert.match(engine, /part\.cx \|\| part\.cipherSize/); // מזהים קובץ �
 assert.match(engine, /cacheUnsafe:/); // מצב מטמון לא בטוח מוצג למשתמש.
 assert.match(engine, /cacheBlocked: !this\._cacheModeAllowed\(\)/); // מצב ההצפנה מחזיר לממשק אם מטמון מותר.
 assert.match(engine, /if \(this\._mountedWithCache\) throw new Error/); // לא מפעילים הצפנה בזמן שכונן מטמון עדיין מחובר.
-assert.match(engine, /this\._mountedWithCache && this\._hasEncryptedFiles\(\)/); // לא פותחים קבצים מוצפנים דרך מטמון מקומי.
+assert.match(engine, /this\._mountedWithCache && !this\._cacheModeAllowed\(\)/); // לא פותחים קבצים מוצפנים דרך מטמון מקומי.
 assert.match(webdav, /server\.listen\(port, '127\.0\.0\.1'/); // השרת המקומי אינו חשוף לרשת.
 assert.match(webdav, /auth !== `Bearer \$\{this\.token\}`/); // כל בקשת WebDAV דורשת Token.
 assert.match(publicBuild, /!src\/chave-api\.dat/); // גרסה ציבורית אינה כוללת מפתח Telegram מובנה.
