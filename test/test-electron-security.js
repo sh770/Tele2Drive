@@ -49,7 +49,7 @@ assert.match(html, /script-src 'self'/); // מאפשרים סקריפטים מק
 
 assert.match(preload, /contextBridge\.exposeInMainWorld\('api'/); // חושפים API מצומצם בלבד.
 assert.doesNotMatch(preload, /ipcRenderer\.send\(/); // לא חושפים שליחת IPC כללית.
-assert.doesNotMatch(app, /\.innerHTML\s*=\s*`/); // לא מזריקים מחרוזות דינמיות כתבניות HTML.
+assert.doesNotMatch(app, /\.innerHTML\s*=\s*(?!['"])/); // innerHTML מותר רק עם מחרוזת קבועה ולא עם נתונים דינמיים.
 assert.doesNotMatch(app, /sel\.innerHTML|at\.innerHTML/); // בורר אותיות והעברות נבנים באמצעות DOM בטוח.
 
 console.log('PASS: Electron isolation, IPC origin checks, CSP, external URL allowlist, and renderer DOM safety');
