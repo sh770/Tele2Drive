@@ -126,9 +126,9 @@ class Mounter {
       `--config=${this._emptyConf()}`,
     ];
     this.log('מתבצע חיבור באמצעות rclone אל', `${letter}:`, comCache ? '(עם מטמון בדיסק)' : '(העלאה ישירה, ללא מטמון בדיסק)');
-    const rcloneEnv = { ...process.env, TMPDIR: tmpRclone, TEMP: tmpRclone, TMP: tmpRclone, RCLONE_WEBDAV_BEARER_TOKEN: token }; // מכינים סביבת תהליך נפרדת ל-rclone.
-    delete rcloneEnv.TELEDISCO_API_HASH; // לא מעבירים את סוד מפתח Telegram לתהליך חיצוני.
-    delete rcloneEnv.TELEDISCO_API_ID; // גם מזהה האפליקציה אינו נחוץ ל-rclone.
+    const nomesAmbiente = ['PATH', 'SystemRoot', 'WINDIR', 'SystemDrive', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH', 'APPDATA', 'LOCALAPPDATA', 'PROGRAMDATA', 'PROGRAMFILES', 'PROGRAMFILES(X86)', 'PROCESSOR_ARCHITECTURE', 'PROCESSOR_IDENTIFIER', 'NUMBER_OF_PROCESSORS', 'OS', 'PATHEXT', 'COMSPEC']; // רשימת משתני Windows הנחוצים בלבד.
+    const rcloneEnv = Object.fromEntries(nomesAmbiente.filter((name) => process.env[name] !== undefined).map((name) => [name, process.env[name]])); // לא יורשים סודות או Tokens מתהליך Electron.
+    Object.assign(rcloneEnv, { TMPDIR: tmpRclone, TEMP: tmpRclone, TMP: tmpRclone, RCLONE_WEBDAV_BEARER_TOKEN: token }); // מוסיפים תיקיית זמניים ו-Token מקומי בלבד.
     const proc = spawn(this.rclonePath, args, {
       windowsHide: true,
       stdio: ['ignore', 'pipe', 'pipe'],
