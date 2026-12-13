@@ -43,6 +43,7 @@ assert.match(mount, /env: rcloneEnv/); // משתמשים בסביבת תהליך
 assert.match(engine, /return !this\.config\.cifrar && !this\._hasEncryptedFiles\(\)/); // מטמון מושבת כאשר הצפנה פעילה או קיימים קבצים מוצפנים.
 assert.match(engine, /part\.cx \|\| part\.cipherSize/); // מזהים קובץ מוצפן לפי מטא-נתוני החלקים.
 assert.match(engine, /cacheUnsafe:/); // מצב מטמון לא בטוח מוצג למשתמש.
+assert.match(engine, /cacheBlocked: !this\._cacheModeAllowed\(\)/); // מצב ההצפנה מחזיר לממשק אם מטמון מותר.
 assert.match(engine, /this\.config\.modoEnvio === 'cache' && this\.mounter\.letter/); // לא מפעילים הצפנה בזמן שכונן מטמון עדיין מחובר.
 assert.match(webdav, /server\.listen\(port, '127\.0\.0\.1'/); // השרת המקומי אינו חשוף לרשת.
 assert.match(webdav, /auth !== `Bearer \$\{this\.token\}`/); // כל בקשת WebDAV דורשת Token.
