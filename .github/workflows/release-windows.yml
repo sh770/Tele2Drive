@@ -1,0 +1,91 @@
+name: Build and publish Windows release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: "Release tag to create, for example v0.11.1"
+        required: true
+        type: string
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tele2drive-release-\${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: \${{ github.event_name == 'workflow_dispatch' && 'security-hardening' || github.ref }}
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Download Electron runtime
+        run: node node_modules/electron/install.js
+
+      - name: Download official support binaries
+        shell: pwsh
+        run: ./build/download-vendor.ps1
+
+      - name: Verify support binaries
+        run: npm run vendor:verify
+
+      - name: Build public Windows installer and portable package
+        run: npm run dist:public
+
+      - name: Verify release files
+        id: verify
+        shell: pwsh
+        run: |
+          $files = @(Get-ChildItem -Path "dist-public" -File -Filter "*.exe")
+          if ($files.Count -ne 2) {
+            throw "Expected exactly two EXE release files, found $($files.Count)."
+          }
+          $setup = @($files | Where-Object { $_.Name -match "-setup\.exe$" })
+          $portable = @($files | Where-Object { $_.Name -match "-portable\.exe$" })
+          if ($setup.Count -ne 1 -or $portable.Count -ne 1) {
+            throw "Installer or portable EXE is missing."
+          }
+          Write-Host "Installer: $($setup[0].Name)"
+          Write-Host "Portable: $($portable[0].Name)"
+          "setup=$($setup[0].FullName)" >> $env:GITHUB_OUTPUT
+          "portable=$($portable[0].FullName)" >> $env:GITHUB_OUTPUT
+
+      - name: Create GitHub Release and upload EXE files
+        shell: pwsh
+        env:
+          GH_TOKEN: \${{ github.token }}
+          INPUT_TAG_NAME: \${{ inputs.tag_name }}
+          EVENT_NAME: \${{ github.event_name }}
+          REF_NAME: \${{ github.ref_name }}
+        run: |
+          if ($env:EVENT_NAME -eq "workflow_dispatch") {
+            $tag = $env:INPUT_TAG_NAME.Trim()
+          } else {
+            $tag = $env:REF_NAME
+          }
+          if ($tag -notmatch '^v\d+\.\d+\.\d+([-.][0-9A-Za-z.-]+)?$') {
+            throw "Invalid release tag: $tag"
+          }
+          $assets = @(
+            "\${{ steps.verify.outputs.setup }}"
+            "\${{ steps.verify.outputs.portable }}"
+          )
+          gh release create $tag $assets --repo "$env:GITHUB_REPOSITORY" --title "Tele2Drive $tag" --generate-notes --target security-hardening
