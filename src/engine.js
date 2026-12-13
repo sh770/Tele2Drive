@@ -48,7 +48,7 @@ class Engine {
     this.index = new IndexStore(path.join(dataDir, 'indice.json'));
     this.server = null;
     this.mounter = new Mounter({ rclonePath, cacheDir: path.join(this._pastaCache(), 'cache'), log: this.log });
-    this.mounter.onUnexpectedExit = () => { this.miniaturas.parar(); this.log('The drive was unmounted unexpectedly.'); this._emit(); };
+    this.mounter.onUnexpectedExit = () => { this.miniaturas.parar(); this._mountedWithCache = false; this.log('The drive was unmounted unexpectedly.'); this._emit(); };
     this.miniaturas = new Miniaturas({ dir: dataDir, index: this.index, letra: () => (this.mounter.mode === 'rclone' ? this.mounter.letter : null), log: this.log, onChange: () => this._emit() });
     this.user = null;
     // reconectando | desconectado | aguardando-qr | aguardando-codigo | aguardando-senha | conectado | montado
