@@ -321,7 +321,7 @@ $('btLimparChave').onclick = async () => {
 function renderCifra(c) {
   if (!c) return;
   const cacheRadio = $('modoCache'); // אפשרות מטמון העלאה מקומי.
-  const cacheBloqueado = !!(c.existe || c.ligado); // הצפנה או קבצים מוצפנים מחייבים העלאה ישירה.
+  const cacheBloqueado = !!(c.hasEncryptedFiles || c.ligado); // הצפנה פעילה או קבצים מוצפנים מחייבים העלאה ישירה.
   if (cacheRadio) cacheRadio.disabled = cacheBloqueado; // חוסמים מטמון שעלול להכיל תוכן מפוענח.
   if (cacheBloqueado) {
     $('avisoCacheCifra').classList.remove('oculto'); // מסבירים מדוע המטמון אינו זמין.
