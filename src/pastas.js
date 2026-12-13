@@ -32,7 +32,8 @@ class Pastas {
 
   /** Pasta da raiz que contém p ("/Fotos/2024/a.jpg" -> "/Fotos"); null para a raiz e para \Telegram. */
   topo(p) {
-    const n = norm(p);
+    const n = norm(p); // מנרמלים את הנתיב.
+    if (this.index.isTrashPath(n)) return null; // סל המחזור אינו מקבל ערוץ Telegram משלו.
     const seg = n.split('/')[1];
     if (!seg) return null;
     const t = '/' + seg;
@@ -98,6 +99,17 @@ class Pastas {
     if (paraTop) { this.pendentes.add(paraTop); this._agendar(); }
   }
 
+  /** מסמן ערוץ של תיקייה שנמחקה לצמיתות מתוך סל המחזור, בלי לדכא מחיקת הודעות. */
+  aoExcluirLixeira(originalPath) {
+    const top = this.topo(originalPath); // מזהים את תיקיית השורש המקורית.
+    if (!top || norm(originalPath) !== top) return false; // רק מחיקת תיקיית שורש משפיעה על מיפוי ערוץ.
+    const e = this.entrada(top); // מחפשים ערוץ המקושר לתיקייה.
+    if (!e) return false; // אין ערוץ שצריך לעדכן.
+    e.off = true; e.at = Date.now(); // משאירים את הערוץ שמור אך מנותק מהכונן.
+    this.index.changed(); // מפיצים את השינוי לכל המחשבים.
+    return true; // מאשרים שהמיפוי עודכן.
+  }
+
   /** Antes de apagar p. Retorna true se as mensagens NÃO devem ser apagadas (pasta-canal inteira). */
   antesDeApagar(p) {
     const top = this.topo(p);
@@ -105,7 +117,7 @@ class Pastas {
     if (!e || norm(p) !== top || e.off) return false;
     e.off = true; e.at = Date.now();
     this.index.changed();
-    this.log(`Folder "${baseOf(top)}" removed from the drive. The channel "${e.title}" and the files stay on Telegram (you can bring it back in the Sync tab).`);
+    this.log(`התיקייה "${baseOf(top)}" הוסרה מהכונן. הערוץ "${e.title}" והקבצים נשארו ב־Telegram; ניתן לשחזר את התיקייה מסל המחזור.`);
     return true;
   }
 
@@ -215,7 +227,7 @@ class Pastas {
       if (this.index.get(e.path)) this.index.remove(e.path);
       delete this.mapa()[chave];
       this.index.changed();
-      this.log(`The channel "${e.title}" was deleted on Telegram: removed from the folder list.`);
+      this.log(`הערוץ "${e.title}" נמחק ב־Telegram ולכן התיקייה הוסרה מרשימת התיקיות.`);
     }
   }
 
@@ -225,7 +237,7 @@ class Pastas {
     for (const n of this.index.nodes.values()) if (n.type === 'file') for (const pt of n.parts || []) conhecidas.add(tag(pt));
     let total = 0;
     for (const e of Object.values(this.mapa())) {
-      if (e.off) continue;
+      if (e.off || (!this.index.get(e.path) && this.index.isOriginalPathTrashed(e.path))) continue; // לא משחזרים אוטומטית תיקייה שנמצאת בסל.
       if (!this.index.get(e.path)) this.index.mkdirp(e.path, true);
       const ck = 'c' + e.ref.id;
       let maior = e.lastId || 0, novos = 0, menorAdiado = Infinity;
@@ -279,6 +291,14 @@ class Pastas {
         }
       };
       walk(keyOf(e.path));
+      const originalKey = keyOf(e.path); // הנתיב המקורי של תיקיית הערוץ.
+      for (const n of this.index.nodes.values()) {
+        if (n.type !== 'file' || !n.trashOriginalPath) continue; // בודקים גם קבצים שהועברו לסל.
+        const original = keyOf(n.trashOriginalPath); // מנרמלים את נתיב המקור.
+        if (original.startsWith(originalKey + '/')) {
+          for (const pt of n.parts || []) if (pt.chat && String(pt.chat.id) === String(e.ref.id)) itens.push({ n, id: pt.msgId }); // מוסיפים הודעות ששייכות לערוץ.
+        }
+      }
       const sumiram = new Set();
       for (let a = 0; a < itens.length; a += 100) {
         const lote = itens.slice(a, a + 100);
@@ -306,7 +326,7 @@ class Pastas {
     if (this.index.get(e.path)) this.index.remove(e.path);
     delete m[chave];
     this.index.changed();
-    this.log(`Folder "${e.title}" removed from the folder list by hand.`);
+    this.log(`התיקייה "${e.title}" הוסרה ידנית מרשימת התיקיות.`);
     return { path: e.path, title: e.title };
   }
 
@@ -314,6 +334,7 @@ class Pastas {
     const e = this.mapa()[chave];
     if (!e) throw new Error('Folder not found.');
     if (e.apagado) throw new Error('That channel was deleted on Telegram.');
+    if (!this.index.get(e.path) && this.index.isOriginalPathTrashed(e.path)) throw new Error('התיקייה נמצאת בסל המחזור. יש לשחזר אותה משם תחילה.');
     let p = e.path;
     if (this.index.get(p) && this.entrada(p) !== e) throw new Error(`Another folder ${p} already exists. Rename it first.`);
     e.off = false; e.lastId = 0; e.at = Date.now();
@@ -327,7 +348,7 @@ class Pastas {
     return Object.entries(this.mapa()).map(([k, e]) => {
       let arquivos = 0;
       if (!e.off) for (const n of this.index.nodes.values()) if (n.type === 'file' && keyOf(n.path).startsWith(k + '/')) arquivos++;
-      return { chave: k, path: e.path, title: e.title, off: !!e.off, apagado: !!e.apagado, arquivos };
+      return { chave: k, path: e.path, title: e.title, off: !!e.off, apagado: !!e.apagado, inTrash: !this.index.get(e.path) && this.index.isOriginalPathTrashed(e.path), arquivos };
     }).sort((a, b) => a.path.localeCompare(b.path, 'pt-BR'));
   }
 }

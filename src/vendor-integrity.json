@@ -1,0 +1,9 @@
+{
+  "rcloneVersion": "1.76.1",
+  "rcloneArchiveSha256": "dd427474e0cdb8bf1461c742340c893f153ec7bede92e5c1c80659248ec1dfa8",
+  "rcloneSha256": "a85e45ea173c71fba29698c784a2af6173a3baafc522e67b409c3de6c4ad80c7",
+  "winfspTag": "v2.2",
+  "winfspVersion": "2.2.26323",
+  "winfspMsiSha256": "36ce01f9eedbbe6842b7fb4bedc79d7d4f71983e8aceb6877b46a07b331c7e19",
+  "winfspSigner": "NAVIMATICS LLC"
+}

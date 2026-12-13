@@ -1,15 +1,15 @@
 'use strict';
-// Conexão com o Telegram (MTProto via GramJS, a mesma base do TeleDrive).
+// תקשורת MTProto עם Telegram באמצעות ספריית Teleproto.
 // Login com a conta do usuário, canal privado como "disco", envio/leitura por partes.
 const fs = require('fs');
 const path = require('path');
 const bigInt = require('big-integer');
-const { TelegramClient, Api } = require('telegram');
-const { StringSession } = require('telegram/sessions');
-const { CustomFile } = require('telegram/client/uploads');
-const { computeCheck } = require('telegram/Password');
+const { TelegramClient, Api, password } = require('teleproto'); // לקוח MTProto והגדרות Telegram.
+const { StringSession } = require('teleproto/sessions'); // טעינת Session קיים.
+const { CustomFile } = require('teleproto/client/uploads'); // קובץ מקומי להעלאה.
+const { computeCheck } = password; // חישוב אימות הסיסמה הדו-שלבית.
 const { Previas } = require('./previas');
-const { aplicarCTR, novoCifrador } = require('./cifra');
+const { aplicarCTR, aplicarGCM, novoCifrador, GCM_BLOCK, GCM_PLAIN_BLOCK } = require('./cifra');
 const crypto = require('crypto');
 
 const CHANNEL_TITLE = 'Tele2Drive';
@@ -95,12 +95,12 @@ class TelegramStorage {
   }
 
   async signIn(code) {
-    if (!this._login) throw new Error('Request the code first');
+    if (!this._login) throw new Error('יש לבקש תחילה קוד התחברות');
     try {
       const r = await this.client.invoke(new Api.auth.SignIn({
         phoneNumber: this._login.phone, phoneCodeHash: this._login.hash, phoneCode: String(code).trim(),
       }));
-      if (r instanceof Api.auth.AuthorizationSignUpRequired) throw new Error('This number has no Telegram account. Create the account in the Telegram app first.');
+      if (r instanceof Api.auth.AuthorizationSignUpRequired) throw new Error('למספר זה אין חשבון Telegram. יש ליצור תחילה חשבון באפליקציית Telegram.');
       return { needPassword: false };
     } catch (e) {
       if (e.errorMessage === 'SESSION_PASSWORD_NEEDED') return { needPassword: true };
@@ -149,7 +149,7 @@ class TelegramStorage {
           } catch (e) { if (e.errorMessage === 'SESSION_PASSWORD_NEEDED') return { needPassword: true }; throw e; }
         }
       }
-      throw Object.assign(new Error('QR login cancelled'), { cancelled: true });
+      throw Object.assign(new Error('התחברות באמצעות QR בוטלה'), { cancelled: true });
     } finally {
       this.client.removeEventHandler(handler);
     }
@@ -174,7 +174,7 @@ class TelegramStorage {
       try {
         await this.client.invoke(new Api.channels.GetChannels({ id: [new Api.InputChannel({ channelId: bigInt(saved.id), accessHash: bigInt(saved.hash) })] }));
         return { ...saved, created: false };
-      } catch (e) { this.log('Saved channel invalid, searching...', e.message); this.peer = null; }
+      } catch (e) { this.log('הערוץ השמור אינו תקין, מחפש ערוץ...', e.message); this.peer = null; }
     }
     // procura nos diálogos um canal criado pelo app
     for await (const d of this.client.iterDialogs({ limit: 500 })) {
@@ -191,7 +191,7 @@ class TelegramStorage {
     }
     const res = await this.client.invoke(new Api.channels.CreateChannel({
       title: CHANNEL_TITLE,
-      about: `Tele2Drive storage. Do not delete the messages here. ${CHANNEL_MARK}`,
+      about: `Tele2כונן storage. Do not delete the messages here. ${CHANNEL_MARK}`,
       broadcast: true,
     }));
     const ch = res.chats.find((c) => c instanceof Api.Channel);
@@ -221,105 +221,118 @@ class TelegramStorage {
    * Retorna {escrever(buf), concluir(caption) -> {msgId, size, cx?}, cancelar()}.
    */
   novoEnvio({ nome, tamanho, ref, cifrar, onProgress }) {
-    const tg = this;
-    const fileId = bigInt.randBetween(bigInt(1), bigInt('9223372036854775807'));
-    const cif = cifrar ? novoCifrador(cifrar) : null;
-    const conhecido = Number.isFinite(tamanho) && tamanho >= 0;
-    let grande = conhecido ? tamanho > UP_GRANDE : null; // null = ainda não sabe
-    const totalConhecido = conhecido ? Math.max(1, Math.ceil(tamanho / UP_PARTE)) : -1;
-    let pend = [], pendTam = 0, idx = 0, recebido = 0, enviado = 0, erro = null, cancelado = false;
-    const voando = new Set();
+    const tg = this; // שומרים הפניה לאחסון Telegram.
+    const fileId = bigInt.randBetween(bigInt(1), bigInt('9223372036854775807')); // מזהה העלאה אקראי.
+    const cif = cifrar ? novoCifrador(cifrar) : null; // מצפין GCM עצמאי לכל חלק.
+    const conhecido = Number.isFinite(tamanho) && tamanho >= 0; // בודקים אם גודל הקובץ ידוע.
+    const tamanhoCifradoConhecido = conhecido ? tamanho + (cif ? 16 * Math.ceil(tamanho / GCM_PLAIN_BLOCK) : 0) : null; // מחשבים גם את תגי האימות.
+    let grande = conhecido ? tamanhoCifradoConhecido > UP_GRANDE : null; // בוחרים פרוטוקול העלאה לפי הגודל המוצפן.
+    const totalConhecido = conhecido ? Math.max(1, Math.ceil(tamanhoCifradoConhecido / UP_PARTE)) : -1; // מספר מקטעי Telegram הצפויים.
+    let pend = [], pendTam = 0, idx = 0, recebido = 0, cifradoRecebido = 0, enviado = 0, erro = null, cancelado = false; // מנהלים מוני קלט והעברה.
+    const voando = new Set(); // עוקבים אחר בקשות Telegram פעילות.
     const mandar = (i, bytes, total) => {
       const p = (async () => {
         for (let t = 0; ; t++) {
-          if (cancelado) throw new Error('Upload cancelled');
+          if (cancelado) throw new Error('ההעלאה בוטלה'); // מפסיקים שליחה לאחר ביטול.
           let sender;
           try {
-            sender = await tg.client.getSender(tg.client.session.dcId);
+            sender = await tg.client.getSender(tg.client.session.dcId); // בוחרים שרת Telegram.
             await sender.send(grande
               ? new Api.upload.SaveBigFilePart({ fileId, filePart: i, fileTotalParts: total, bytes })
-              : new Api.upload.SaveFilePart({ fileId, filePart: i, bytes }));
-            enviado += bytes.length;
-            if (onProgress) onProgress(enviado);
+              : new Api.upload.SaveFilePart({ fileId, filePart: i, bytes })); // שולחים מקטע מוצפן.
+            enviado += bytes.length; // מעדכנים את כמות הבתים שנשלחה.
+            if (onProgress) onProgress(enviado); // מדווחים על התקדמות ההעלאה.
             return;
           } catch (e) {
-            if (e.seconds) { await new Promise((r) => setTimeout(r, Math.min(e.seconds, 60) * 1000)); continue; }
-            if (t < 8) { await new Promise((r) => setTimeout(r, 1000 * (t + 1))); continue; }
-            throw e;
+            if (e.seconds) { await new Promise((r) => setTimeout(r, Math.min(e.seconds, 60) * 1000)); continue; } // מכבדים הגבלת קצב.
+            if (t < 8) { await new Promise((r) => setTimeout(r, 1000 * (t + 1))); continue; } // מנסים שוב במקרה של תקלה זמנית.
+            throw e; // מעבירים הלאה כשל קבוע.
           }
         }
       })();
-      voando.add(p);
-      p.catch((e) => { erro = erro || e; }).finally(() => voando.delete(p));
+      voando.add(p); // רושמים את הבקשה הפעילה.
+      p.catch((e) => { erro = erro || e; }).finally(() => voando.delete(p)); // שומרים שגיאה ומנקים את המעקב.
       return p;
     };
     const juntar = (n) => {
-      const out = Buffer.allocUnsafe(n);
+      const out = Buffer.allocUnsafe(n); // מקצים מאגר בגודל המקטע.
       let o = 0;
       while (o < n) {
-        const b = pend[0], take = Math.min(b.length, n - o);
-        b.copy(out, o, 0, take);
+        const b = pend[0], take = Math.min(b.length, n - o); // בוחרים כמה בתים לקחת מהמאגר הראשון.
+        b.copy(out, o, 0, take); // מעתיקים את הבתים למאגר הפלט.
         o += take;
-        if (take === b.length) pend.shift(); else pend[0] = b.subarray(take);
+        if (take === b.length) pend.shift(); else pend[0] = b.subarray(take); // מסירים או מקצרים את המקטע שנצרך.
       }
-      pendTam -= n;
+      pendTam -= n; // מעדכנים את כמות הבתים שממתינים לשליחה.
       return out;
     };
-    // manda os pedaços completos; no modo "sem tamanho" guarda sempre o último (ele leva o total)
     const despejar = async (fim) => {
       const pronto = () => {
-        if (grande === null || pendTam === 0) return false;
-        if (conhecido) return pendTam >= UP_PARTE || fim;
-        return pendTam > UP_PARTE; // sem tamanho: o último pedaço fica para concluir()
+        if (grande === null || pendTam === 0) return false; // ממתינים עד שנדע אם נדרשת העלאה גדולה.
+        if (conhecido) return pendTam >= UP_PARTE || fim; // בגודל ידוע אפשר לשלוח גם את המקטע האחרון.
+        return pendTam > UP_PARTE; // בגודל לא ידוע משאירים מקטע אחרון כדי למסור את הכמות הכוללת.
       };
       while (pronto()) {
-        while (voando.size >= UP_PARALELO) await Promise.race(voando).catch(() => {});
-        if (erro) throw erro;
-        mandar(idx++, juntar(Math.min(UP_PARTE, pendTam)), totalConhecido);
+        while (voando.size >= UP_PARALELO) await Promise.race(voando).catch(() => {}); // מגבילים מקביליות.
+        if (erro) throw erro; // עוצרים אם אחת הבקשות נכשלה.
+        mandar(idx++, juntar(Math.min(UP_PARTE, pendTam)), totalConhecido); // שולחים מקטע של עד 512 KiB.
       }
     };
     return {
       async escrever(buf) {
-        if (erro) throw erro;
-        if (!buf.length) return;
-        if (cif) buf = cif.cifrar(buf);
-        pend.push(Buffer.from(buf)); pendTam += buf.length; recebido += buf.length;
-        if (grande === null && recebido > UP_GRANDE) grande = true;
-        await despejar(false);
+        if (erro) throw erro; // לא מקבלים נתונים לאחר כשל.
+        if (!buf.length) return; // מתעלמים מקלט ריק.
+        recebido += buf.length; // סופרים את גודל המידע המקורי.
+        if (cif) buf = cif.cifrar(buf); // מצפינים ומקבלים רק רשומות GCM שלמות.
+        if (!buf.length) return; // ממתינים אם המצפין עדיין צובר חלק מרשומה.
+        cifradoRecebido += buf.length; // סופרים את גודל הנתונים המוצפנים כולל תגי האימות.
+        pend.push(Buffer.from(buf)); pendTam += buf.length; // מוסיפים את הנתונים לתור השליחה.
+        if (grande === null && cifradoRecebido > UP_GRANDE) grande = true; // מזהים קובץ גדול לפי הגודל המוצפן.
+        await despejar(false); // שולחים מקטעים מוכנים.
       },
       async concluir(caption) {
-        if (grande === null) grande = false;
-        await despejar(true);
-        if (!conhecido && pendTam > 0) { // último pedaço: agora o total é conhecido
-          await Promise.all([...voando]).catch(() => {});
-          if (erro) throw erro;
-          const total = idx + 1;
-          await mandar(idx++, juntar(pendTam), grande ? total : -1);
+        let metaCifra = null; // שומרים את נתוני האימות של החלק.
+        if (cif) {
+          const final = cif.finalizar(); // מצפינים את השארית ומפיקים אימות לגודל הקובץ.
+          metaCifra = final.meta; // שומרים את המטא-נתונים שיידרשו לפתיחה.
+          if (final.dados.length) {
+            cifradoRecebido += final.dados.length; // סופרים גם את המקטע האחרון ואת תג האימות.
+            pend.push(Buffer.from(final.dados)); pendTam += final.dados.length; // מוסיפים אותו לתור השליחה.
+          }
         }
-        await Promise.all([...voando]).catch(() => {});
-        if (erro) throw erro;
-        if (conhecido && recebido !== tamanho) throw new Error(`Incomplete upload (${recebido} of ${tamanho} bytes)`);
-        const partes = Math.max(idx, 1);
-        if (!recebido) throw new Error('Empty files are not sent to Telegram');
-        const arq = grande ? new Api.InputFileBig({ id: fileId, parts: partes, name: nome }) : new Api.InputFile({ id: fileId, parts: partes, name: nome, md5Checksum: '' });
-        const ref2 = ref || null;
+        if (grande === null) grande = cifradoRecebido > UP_GRANDE; // קובעים אם נדרשת העלאה גדולה גם בקלט ללא Content-Length.
+        await despejar(true); // שולחים את כל המקטעים המלאים והאחרונים.
+        if (!conhecido && pendTam > 0) {
+          await Promise.all([...voando]).catch(() => {}); // ממתינים למקטעים הקודמים לפני קביעת הסכום הסופי.
+          if (erro) throw erro; // עוצרים אם שליחה קודמת נכשלה.
+          const total = idx + 1; // מחשבים את מספר המקטעים הסופי.
+          await mandar(idx++, juntar(pendTam), grande ? total : -1); // שולחים את המקטע האחרון.
+        }
+        await Promise.all([...voando]).catch(() => {}); // ממתינים לכל ההעלאות.
+        if (erro) throw erro; // לא ממשיכים לאחר כשל.
+        if (conhecido && recebido !== tamanho) throw new Error(`העלאה לא מלאה (${recebido} מתוך ${tamanho} בתים)`); // מאמתים את גודל הקלט המקורי.
+        if (!recebido) throw new Error('לא ניתן לשלוח קבצים ריקים ל־Telegram'); // לא יוצרים מסמך ריק.
+        const partes = Math.max(idx, 1); // מחשבים את מספר מקטעי Telegram.
+        const arq = grande ? new Api.InputFileBig({ id: fileId, parts: partes, name: nome }) : new Api.InputFile({ id: fileId, parts: partes, name: nome, md5Checksum: '' }); // בונים אובייקט קובץ מתאים.
+        const ref2 = ref || null; // בוחרים ערוץ יעד.
         const msg = await tg.client.sendFile(ref2 ? tg._peerDe(ref2) : tg.peer, {
           file: arq, caption: (caption || '').slice(0, 1000), forceDocument: true,
           attributes: [new Api.DocumentAttributeFilename({ fileName: nome })],
-        });
-        tg._msgCache.set((ref2 ? `${ref2.type}${ref2.id || ''}` : 'tdc') + ':' + msg.id, { msg, at: Date.now() });
-        return cif ? { msgId: msg.id, size: recebido, cx: cif.iv } : { msgId: msg.id, size: recebido };
+        }); // מפרסמים את הקובץ שהועלה.
+        tg._msgCache.set((ref2 ? `${ref2.type}${ref2.id || ''}` : 'tdc') + ':' + msg.id, { msg, at: Date.now() }); // שומרים הודעה במטמון.
+        return cif ? { msgId: msg.id, size: recebido, cipherSize: cifradoRecebido, cx: metaCifra } : { msgId: msg.id, size: recebido }; // מחזירים גודל מקורי ונתוני GCM.
       },
-      cancelar() { cancelado = true; },
-      get recebido() { return recebido; },
+      cancelar() { cancelado = true; }, // מסמנים את ההעלאה כמבוטלת.
+      get recebido() { return recebido; }, // חושפים את גודל הקלט המקורי.
     };
   }
 
   /** Decifra (se o arquivo foi enviado com criptografia) um trecho lido no byte 'offset'. */
   _abrir(part, offset, buf) {
-    if (!part || typeof part !== 'object' || !part.cx) return buf;
-    if (!this.chave) throw Object.assign(new Error('This file is encrypted. Enter the encryption password in Options to open it.'), { code: 'EACCES' });
-    return aplicarCTR(this.chave, part.cx, offset, buf);
+    if (!part || typeof part !== 'object' || !part.cx) return buf; // קובץ ללא הצפנה מוחזר כפי שהוא.
+    if (!this.chave) throw Object.assign(new Error('קובץ זה מוצפן. הזינו את סיסמת ההצפנה בהגדרות כדי לפתוח אותו.'), { code: 'EACCES' }); // דורשים מפתח לפני פענוח.
+    if (typeof part.cx === 'object') return aplicarGCM(this.chave, part.cx, offset, buf); // גרסה חדשה מאמתת כל מקטע ב-GCM.
+    return aplicarCTR(this.chave, part.cx, offset, buf); // תמיכה לאחור בקבצים הישנים מסוג CTR.
   }
 
   async deleteMessages(ids, ref) {
@@ -338,7 +351,7 @@ class TelegramStorage {
   async criarCanal(titulo) {
     const res = await this.client.invoke(new Api.channels.CreateChannel({
       title: String(titulo).slice(0, 128),
-      about: 'Tele2Drive folder. Whatever you send here shows up in the folder on your computer. #teledisco-pasta',
+      about: 'Tele2כונן folder. Whatever you send here shows up in the folder on your computer. #teledisco-pasta',
       broadcast: true,
     }));
     const ch = res.chats.find((c) => c instanceof Api.Channel);
@@ -402,7 +415,7 @@ class TelegramStorage {
     if (ref.type === 'channel') return new Api.InputPeerChannel({ channelId: bigInt(ref.id), accessHash: bigInt(ref.hash || 0) });
     if (ref.type === 'chat') return new Api.InputPeerChat({ chatId: bigInt(ref.id) });
     if (ref.type === 'user') return new Api.InputPeerUser({ userId: bigInt(ref.id), accessHash: bigInt(ref.hash || 0) });
-    throw new Error('Unknown chat');
+    throw new Error('שיחה לא מוכרת');
   }
 
   /** Aceita o número da mensagem (canal do TeleDisco) ou a parte do índice {msgId, chat, thumb}. */
@@ -414,7 +427,7 @@ class TelegramStorage {
     if (!fresh && c && Date.now() - c.at < 30 * 60 * 1000) return c.msg;
     const [msg] = await this.client.getMessages(this._peerDe(ref), { ids: [msgId] });
     if (!msg || !msg.media || !(msg.media.document || msg.media.photo)) {
-      throw Object.assign(new Error(`Message ${msgId} not found (was it deleted on Telegram?)`), { code: 'ENOENT' });
+      throw Object.assign(new Error(`ההודעה ${msgId} לא נמצאה (האם נמחקה ב־Telegram?)`), { code: 'ENOENT' });
     }
     this._msgCache.set(ck, { msg, at: Date.now() });
     return msg;
@@ -455,7 +468,7 @@ class TelegramStorage {
         throw e;
       }
     }
-    throw new Error('Failed to download chunk');
+    throw new Error('הורדת מקטע נכשלה');
   }
 
   // ---------- Cache de carregamento (prévias) ----------
@@ -467,34 +480,42 @@ class TelegramStorage {
 
   /** O 1º trecho de todo arquivo e o último (se o tamanho é conhecido) ficam guardados em disco. */
   _cacheavel(part, offset) {
-    if (!this.previas) return false;
-    if (offset === 0) return true;
-    const size = typeof part === 'object' ? part.size : 0;
-    if (size && offset === Math.floor((size - 1) / CHUNK) * CHUNK) return true;
-    const r = this._regioes.get(this._chavePrev(part));
-    return !!r && r.has(offset);
+    if (!this.previas) return false; // בלי מטמון אין מה לשמור.
+    if (offset === 0) return true; // שומרים את תחילת הקובץ.
+    const size = typeof part === 'object' ? part.size : 0; // גודל המידע המקורי.
+    const gcm = !!(part && part.cx && typeof part.cx === 'object'); // מזהים פורמט GCM.
+    const lastOffset = gcm ? Math.floor((size - 1) / GCM_PLAIN_BLOCK) * GCM_BLOCK : Math.floor((size - 1) / CHUNK) * CHUNK; // מחשבים את ההיסט האחרון בדיסק.
+    if (size && offset === lastOffset) return true; // שומרים את המקטע האחרון.
+    const r = this._regioes.get(this._chavePrev(part)); // בודקים אם נדרשת תמונת אזור.
+    return !!r && r.has(offset); // מחזירים אם ההיסט מסומן לשמירה.
   }
 
   /** Trechos com os ícones de um .exe (até 6 MB), a partir do 1º trecho. */
   _anotarRegiao(part, buf0) {
-    const r = regiaoIconesPE(buf0);
-    if (!r) return [];
-    const size = typeof part === 'object' ? part.size : 0;
-    const offs = [];
-    for (let o = Math.floor(r.inicio / CHUNK) * CHUNK; o < r.inicio + r.tam && offs.length < 6; o += CHUNK) {
-      if (o > 0 && (!size || o < size)) offs.push(o);
+    const r = regiaoIconesPE(buf0); // מאתרים את אזור המשאבים בקובץ PE.
+    if (!r) return []; // אין אזור סמלים אם המבנה אינו מזוהה.
+    const size = typeof part === 'object' ? part.size : 0; // גודל המידע המקורי.
+    const gcm = part && typeof part.cx === 'object'; // מזהים חלק מוצפן ב-GCM.
+    const plainBlock = gcm ? GCM_PLAIN_BLOCK : CHUNK; // בוחרים גודל מקטע גלוי.
+    const offs = []; // אוספים היסטים להורדה.
+    for (let o = Math.floor(r.inicio / plainBlock) * plainBlock; o < r.inicio + r.tam && offs.length < 6; o += plainBlock) {
+      if (o > 0 && (!size || o < size)) offs.push(gcm ? Math.floor(o / plainBlock) * GCM_BLOCK : o); // ממירים להיסט מוצפן כשצריך.
     }
-    if (offs.length) this._regioes.set(this._chavePrev(part), new Set(offs));
-    return offs;
+    if (offs.length) this._regioes.set(this._chavePrev(part), new Set(offs)); // שומרים את אזורי המשאבים.
+    return offs; // מחזירים היסטים להורדה.
   }
 
   async _trecho(part, offset, state) {
-    const anotar = (b) => { try { this._anotarRegiao(part, this._abrir(part, 0, b)); } catch {} };
-    if (this.previas) { const b = await this.previas.ler(this._chavePrev(part), offset); if (b) { if (offset === 0) anotar(b); return b; } }
-    const buf = await this._getChunk(part, offset, state);
-    if (offset === 0 && this.previas) anotar(buf);
-    if (this._cacheavel(part, offset)) this.previas.gravar(this._chavePrev(part), offset, buf).catch(() => {});
-    return buf;
+    const anotar = (b) => { try { this._anotarRegiao(part, this._abrir(part, 0, b)); } catch {} }; // מפענחים את תחילת הקובץ לצורך סמלים.
+    const cacheavel = this._cacheavel(part, offset); // בודקים אם המטמון תומך בפורמט החלק.
+    if (cacheavel) {
+      const b = await this.previas.ler(this._chavePrev(part), offset); // מנסים לקרוא עותק שמור.
+      if (b) { if (offset === 0) anotar(b); return b; } // מחזירים נתון שמור אם קיים.
+    }
+    const buf = await this._getChunk(part, offset, state); // מורידים מקטע מוצפן מ-Telegram.
+    if (offset === 0 && this.previas) anotar(buf); // מזהים סמלים בתחילת קובץ.
+    if (cacheavel) this.previas.gravar(this._chavePrev(part), offset, buf).catch(() => {}); // שומרים רק פורמטים שנתמכים במטמון.
+    return buf; // מחזירים את המקטע שהתקבל.
   }
 
   /**
@@ -508,9 +529,16 @@ class TelegramStorage {
     const novos = [];
     for (const f of arquivos.slice(0, 300)) {
       if (!RE.test(f.path) || !f.parts || !f.parts.length) continue;
-      const pts = [{ part: f.parts[0], o: 0 }];
-      const ult = f.parts[f.parts.length - 1];
-      if (FIM.test(f.path) && ult.size > CHUNK) pts.push({ part: ult, o: Math.floor((ult.size - 1) / CHUNK) * CHUNK });
+      const primeiro = f.parts[0]; // החלק הראשון של הקובץ.
+      const pts = [{ part: primeiro, o: 0 }]; // תמיד מקדימים את תחילת הקובץ.
+      const ult = f.parts[f.parts.length - 1]; // החלק האחרון בקובץ.
+      const gcm = ult && typeof ult.cx === 'object'; // בודקים אם החלק האחרון מוצפן ב-GCM.
+      const plainBlock = gcm ? GCM_PLAIN_BLOCK : CHUNK; // גודל מקטע גלוי לפי שיטת ההצפנה.
+      if (FIM.test(f.path) && ult.size > plainBlock) {
+        const logicalOffset = Math.floor((ult.size - 1) / plainBlock) * plainBlock; // ההיסט של המקטע האחרון במידע המקורי.
+        const cipherOffset = gcm ? Math.floor(logicalOffset / plainBlock) * GCM_BLOCK : logicalOffset; // ממירים להיסט Telegram.
+        pts.push({ part: ult, o: cipherOffset }); // מקדימים גם את סוף הקובץ.
+      }
       for (const x of pts) {
         const k = this._chavePrev(x.part) + '@' + x.o;
         if (this._naFila.has(k)) continue;
@@ -564,28 +592,34 @@ class TelegramStorage {
 
   /** Lê bytes [start, end] (inclusivo) de uma parte. Gerador assíncrono de Buffers, com downloads em paralelo. */
   async *readRange(part, start, end) {
-    if (end < start) return;
-    if (part && part.cx && !this.chave) this._abrir(part, 0, Buffer.alloc(0)); // erro claro: falta a senha
-    const first = Math.floor(start / CHUNK) * CHUNK;
-    const offsets = [];
-    for (let o = first; o <= end; o += CHUNK) offsets.push(o);
-    const state = {};
-    const pending = [];
-    let next = 0;
-    // O Windows lê só o começo de dezenas de arquivos para montar ícones/miniaturas: 1 pedaço por vez
-    // até ficar claro que é uma leitura contínua (cópia/vídeo), aí baixa 4 em paralelo.
-    let paralelo = 1, lidos = 0;
-    const launch = () => { while (pending.length < paralelo && next < offsets.length) { const o = offsets[next++]; pending.push({ o, p: this._trecho(part, o, state) }); } };
-    launch();
+    if (end < start) return; // אין טווח לקריאה.
+    if (part && part.cx && !this.chave) this._abrir(part, 0, Buffer.alloc(0)); // מציגים שגיאה ברורה אם חסרה סיסמה.
+    const gcm = part && typeof part.cx === 'object'; // מזהים את פורמט GCM החדש.
+    const plainBlock = gcm ? GCM_PLAIN_BLOCK : CHUNK; // גודל מקטע במידע המקורי.
+    const first = Math.floor(start / plainBlock) * plainBlock; // מיישרים לתחילת מקטע גלוי.
+    const offsets = []; // רשימת היסטים לוגיים.
+    for (let o = first; o <= end; o += plainBlock) offsets.push(o); // אוספים את כל המקטעים הנדרשים.
+    const state = {}; // מצב הורדה משותף לרענון הפניות.
+    const pending = []; // הורדות שהתחילו וטרם עובדו.
+    let next = 0; // המקטע הבא להתחלה.
+    let paralelo = 1, lidos = 0; // מתחילים בהורדה סדרתית ומגבירים בהמשך.
+    const launch = () => {
+      while (pending.length < paralelo && next < offsets.length) {
+        const o = offsets[next++]; // ההיסט במידע המקורי.
+        const cipherOffset = gcm ? Math.floor(o / plainBlock) * GCM_BLOCK : o; // ההיסט המקביל בנתונים שב-Telegram.
+        pending.push({ o, cipherOffset, p: this._trecho(part, cipherOffset, state) }); // מתחילים הורדה של הרשומה.
+      }
+    };
+    launch(); // מתחילים את המקטע הראשון.
     while (pending.length) {
-      const { o, p } = pending.shift();
-      let buf = this._abrir(part, o, await p);
-      if (++lidos >= 2) paralelo = PARALLEL;
-      launch();
-      const s = Math.max(start - o, 0);
-      const e = Math.min(end - o + 1, buf.length);
-      if (s < e) yield buf.subarray(s, e);
-      if (buf.length < CHUNK) break; // fim do arquivo
+      const { o, cipherOffset, p } = pending.shift(); // לוקחים את המקטע הבא לפי הסדר.
+      const buf = this._abrir(part, cipherOffset, await p); // מאמתים ומפענחים לפני חשיפת מידע.
+      if (++lidos >= 2) paralelo = PARALLEL; // מגבירים מקביליות לאחר שהקריאה נראית רציפה.
+      launch(); // מתחילים הורדות נוספות.
+      const s = Math.max(start - o, 0); // תחילת החיתוך בתוך המקטע.
+      const e = Math.min(end - o + 1, buf.length); // סוף החיתוך בתוך המקטע.
+      if (s < e) yield buf.subarray(s, e); // מחזירים רק את הבתים שהתבקשו.
+      if (buf.length < plainBlock) break; // הגענו למקטע האחרון.
     }
   }
 
@@ -707,8 +741,8 @@ function infoMidia(msg, { incluirCurtos = false } = {}) {
 async function validarChave(apiId, apiHash) {
   const id = Number(String(apiId || '').trim());
   const hash = String(apiHash || '').trim().toLowerCase();
-  if (!Number.isInteger(id) || id <= 0) throw new Error('api_id must be a number.');
-  if (!/^[0-9a-f]{32}$/.test(hash)) throw new Error('api_hash must be 32 hexadecimal characters (0-9, a-f).');
+  if (!Number.isInteger(id) || id <= 0) throw new Error('api_id חייב להיות מספר.');
+  if (!/^[0-9a-f]{32}$/.test(hash)) throw new Error('api_hash חייב להכיל 32 תווים הקסדצימליים (0–9, a–f).');
   const c = new TelegramClient(new StringSession(''), id, hash, {
     connectionRetries: 1, autoReconnect: false, deviceModel: 'Tele2Drive', appVersion: '0.11.1', systemVersion: 'Windows',
   });
@@ -722,9 +756,9 @@ async function validarChave(apiId, apiHash) {
     return true;
   } catch (e) {
     const m = String((e && (e.errorMessage || e.message)) || e);
-    if (/API_ID/i.test(m)) throw new Error('Telegram refused this app key (API_ID_INVALID). Check api_id and api_hash at my.telegram.org.');
-    if (/FLOOD/i.test(m)) throw new Error('Telegram asked to wait a bit. Try again in a few minutes.');
-    throw new Error('Could not reach Telegram to check the key: ' + m);
+    if (/API_ID/i.test(m)) throw new Error('Telegram דחתה את מפתח האפליקציה (API_ID_INVALID). בדקו את api_id ואת api_hash באתר my.telegram.org.');
+    if (/FLOOD/i.test(m)) throw new Error('Telegram ביקשה להמתין מעט. נסו שוב בעוד כמה דקות.');
+    throw new Error('לא ניתן ליצור קשר עם Telegram כדי לבדוק את המפתח: ' + m);
   } finally {
     try { await c.disconnect(); } catch (e) { /* nothing to do */ }
   }

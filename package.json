@@ -8,12 +8,15 @@
   "private": true,
   "scripts": {
     "start": "electron .",
-    "test": "node test/test-envio-cifra.js && node test/test-sync.js && node test/test-pastas.js && node test/test-login-cache.js && node test/test-icones.js && node test/test-parent-folder.js && node test/test-atualizacao.js && node test/test-drive.js",
+    "test": "node test/test-secret-store.js && node test/test-envio-cifra.js && node test/test-trash.js && node test/test-vendor.js && node test/test-electron-security.js && node test/test-sync.js && node test/test-pastas.js && node test/test-login-cache.js && node test/test-icones.js && node test/test-parent-folder.js && node test/test-atualizacao.js && node test/test-drive.js",
+    "test:ci": "node test/test-secret-store.js && node test/test-envio-cifra.js && node test/test-trash.js && node test/test-vendor.js && node test/test-electron-security.js && node test/test-sync.js && node test/test-pastas.js && node test/test-login-cache.js && node test/test-icones.js && node test/test-parent-folder.js && node test/test-atualizacao.js",
     "test:ui": "electron build/verify-login-flow.js && electron build/verify-update-banner.js",
     "dist": "npm run dist:personal && npm run dist:public",
     "clean": "node build/limpar.js",
-    "dist:personal": "node build/limpar-dist.js && electron-builder --win nsis portable && node build/limpar-dist.js && node build/limpar.js",
-    "dist:public": "node build/limpar-dist.js && electron-builder --win nsis portable --config build/public.config.js && node build/limpar-dist.js && node build/limpar.js"
+    "dist:personal": "npm run vendor:verify && node build/limpar-dist.js && electron-builder --win nsis portable --publish never && node build/limpar-dist.js && node build/limpar.js",
+    "dist:public": "npm run vendor:verify && node build/limpar-dist.js && electron-builder --win nsis portable --publish never --config build/public.config.js && node build/limpar-dist.js && node build/limpar.js",
+    "vendor:download": "build/download-vendor.bat",
+    "vendor:verify": "pwsh.exe -NoProfile -NonInteractive -File build/verify-vendor.ps1"
   },
   "build": {
     "appId": "com.dimzfrantic.tele2drive",
@@ -35,6 +38,14 @@
           "winfsp.msi",
           "LICENSE*"
         ]
+      },
+      {
+        "from": "src/vendor-integrity.json",
+        "to": "vendor/vendor-integrity.json"
+      },
+      {
+        "from": "build/verify-winfsp.ps1",
+        "to": "vendor/verify-winfsp.ps1"
       }
     ],
     "compression": "maximum",
@@ -66,10 +77,14 @@
   "dependencies": {
     "big-integer": "^1.6.52",
     "qrcode": "^1.5.4",
-    "telegram": "^2.26.22"
+    "teleproto": "1.237.0"
   },
   "devDependencies": {
     "electron": "^45.5.0",
     "electron-builder": "^26.18.0"
+  },
+  "overrides": {
+    "cross-spawn": "7.1.2",
+    "tar": "8.1.7"
   }
 }

@@ -1,0 +1,85 @@
+name: Security hardening checks
+
+on:
+  push:
+    branches:
+      - security-hardening
+  pull_request:
+    branches:
+      - hebrew
+
+permissions:
+  contents: read
+
+jobs:
+  windows-tests:
+    runs-on: windows-latest
+    steps:
+      - name: Get source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Verify patched build dependencies
+        run: |
+          node -e "const expected = { 'cross-spawn': '7.1.2', tar: '8.1.7', teleproto: '1.237.0' }; for (const [name, version] of Object.entries(expected)) { const actual = require(name + '/package.json').version; console.log(name + ': ' + actual); if (actual !== version) process.exitCode = 1; }"
+      - name: Download Electron runtime
+        run: node node_modules/electron/install.js
+      - name: Report dependency vulnerabilities
+        shell: pwsh
+        run: |
+          npm audit --json > npm-audit.json
+          $auditExit = $LASTEXITCODE
+          node -e "const fs=require('fs'); const a=JSON.parse(fs.readFileSync('npm-audit.json','utf8')); const v=(a.metadata && a.metadata.vulnerabilities)||{}; console.log('Vulnerability totals:', JSON.stringify(v)); for (const [name,x] of Object.entries(a.vulnerabilities || {})) console.log(JSON.stringify({name,severity:x.severity,isDirect:x.isDirect,range:x.range,via:(x.via || []).map(y => typeof y === 'string' ? y : y.title),fixAvailable:x.fixAvailable})); if ((v.high||0)+(v.critical||0)>0) process.exit(2);"
+          if ($LASTEXITCODE -ne 0) { Write-Error 'High or critical dependency vulnerabilities found.'; exit 1 }
+          if ($auditExit -gt 1) { exit $auditExit }
+      - name: Preview non-breaking dependency fixes
+        run: npm audit fix --dry-run
+        continue-on-error: true
+      - name: Check JavaScript syntax
+        shell: pwsh
+        run: |
+          $paths = @('main.js', 'preload.js', 'src', 'test', 'renderer', 'build')
+          $files = foreach ($path in $paths) {
+            if (Test-Path $path -PathType Leaf) {
+              Get-Item $path
+            } elseif (Test-Path $path -PathType Container) {
+              Get-ChildItem $path -Recurse -File -Filter '*.js'
+            }
+          }
+          foreach ($file in $files) {
+            node --check $file.FullName
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+      - name: Run automated tests
+        run: npm run test:ci
+      - name: Verify renderer login flow in Electron
+        run: node_modules/electron/dist/electron.exe build/verify-login-flow.js
+      - name: Download and verify official support binaries
+        shell: pwsh
+        run: ./build/download-vendor.ps1
+      - name: Verify runtime checks against downloaded binaries
+        run: node test/test-vendor.js
+      - name: Verify vendor files before packaging
+        run: npm run vendor:verify
+      - name: Verify runtime rclone hash check
+        run: |
+          node -e "const path=require('path'); const {Mounter}=require('./src/mount'); new Mounter({rclonePath:path.resolve('vendor/rclone.exe'),cacheDir:process.cwd(),log:()=>{}})._verifyRclone().then(()=>console.log('PASS: runtime rclone hash verification')).catch(e=>{console.error(e);process.exit(1)})"
+      - name: Verify WinFsp installer-time check
+        shell: pwsh
+        run: ./build/verify-winfsp.ps1 -MsiPath ./vendor/winfsp.msi
+      - name: Build Windows installer and portable package
+        run: npm run dist:public
+      - name: Build unpacked Windows package for inspection
+        run: npx electron-builder --win --dir --publish never --config build/public.config.js
+      - name: Verify packaged support binaries
+        shell: pwsh
+        run: ./build/verify-vendor.ps1 -VendorDir ./dist-public/win-unpacked/resources/vendor
+      - name: Verify packaged Hebrew application
+        run: node build/verify-asar.js --public

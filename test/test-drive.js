@@ -88,8 +88,9 @@ const sha = (b) => crypto.createHash('sha1').update(b).digest('hex');
 
     await fsp.rm(path.join(root, 'Nova Pasta'), { recursive: true, force: true });
     for (let i = 0; i < 40 && index.get('/Nova Pasta'); i++) await sleep(500);
-    assert.ok(!index.get('/Nova Pasta'), 'apagar pasta falhou');
-    console.log('OK: apagar pasta; mensagens apagadas:', storage.deleted.length);
+    assert.ok(!index.get('/Nova Pasta') && index.isOriginalPathTrashed('/Nova Pasta'), 'apagar pasta deve mover para o סל המחזור');
+    assert.strictEqual(storage.deleted.length, 0, 'מחיקה רכה אינה מוחקת הודעות Telegram');
+    console.log('OK: folder moved to recycle bin; Telegram messages preserved:', storage.deleted.length);
     assert.ok(!fs.existsSync(path.join(base, 'temp')), 'envio direto não pode criar pasta temporária');
     const cacheBytes = fs.existsSync(path.join(base, 'cache')) ? fs.readdirSync(path.join(base, 'cache'), { recursive: true }).map((f) => { try { const st = fs.statSync(path.join(base, 'cache', f)); return st.isFile() ? st.size : 0; } catch { return 0; } }).reduce((a, b) => a + b, 0) : 0;
     assert.strictEqual(cacheBytes, 0, 'modo direto não pode guardar cache no disco');

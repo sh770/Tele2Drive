@@ -5,6 +5,7 @@
 const { spawn, execFile } = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const { verifyRclone } = require('./vendor-verify'); // אימות Hash של קובץ rclone לפני הרצה.
 
 function winfspInstalled() {
   const candidates = [
@@ -79,11 +80,18 @@ class Mounter {
 
   hasRclone() { return fs.existsSync(this.rclonePath); }
 
+  async _verifyRclone() {
+    return verifyRclone(this.rclonePath); // מאמתים את הקובץ מול ה-Hash המקובע.
+  }
+
   async mount({ letter, port, token, label, cacheSizeGB, comCache }) {
     letter = String(letter || 'T').replace(/[^A-Za-z]/g, '').toUpperCase().slice(0, 1) || 'T';
-    if (await driveExists(letter)) throw new Error(`Drive ${letter}: is already in use. Pick another one.`);
-    if (this.hasRclone() && winfspInstalled()) return this._mountRclone({ letter, port, token, label, cacheSizeGB, comCache });
-    if (!winfspInstalled()) this.log('WinFsp not found — using the native Windows mode (50 MB limit per file).');
+    if (await driveExists(letter)) throw new Error(`האות ${letter}: כבר נמצאת בשימוש. בחרו אות אחרת.`);
+    if (this.hasRclone() && winfspInstalled()) {
+      await this._verifyRclone(); // לא מריצים rclone לפני אימות שלמות הקובץ.
+      return this._mountRclone({ letter, port, token, label, cacheSizeGB, comCache });
+    }
+    if (!winfspInstalled()) this.log('WinFsp לא נמצא — נעשה שימוש במצב Windows המובנה (מגבלה של 50MB לקובץ).');
     return this._mountNetUse({ letter, port });
   }
 
@@ -96,7 +104,6 @@ class Mounter {
     const args = [
       'mount', ':webdav:', `${letter}:`,
       `--webdav-url=http://127.0.0.1:${port}/`,
-      `--webdav-bearer-token=${token}`,
       '--webdav-vendor=other',
       `--temp-dir=${tmpRclone}`,
       // Padrão: envio direto (cache desligado). A cópia do Windows vai direto para o Telegram, sem gravar
@@ -118,12 +125,15 @@ class Mounter {
       '--no-checksum',
       `--config=${this._emptyConf()}`,
     ];
-    this.log('Mounting with rclone at', `${letter}:`, comCache ? '(with disk cache)' : '(direct upload, no disk cache)');
+    this.log('מתבצע חיבור באמצעות rclone אל', `${letter}:`, comCache ? '(עם מטמון בדיסק)' : '(העלאה ישירה, ללא מטמון בדיסק)');
+    const nomesAmbiente = ['PATH', 'SystemRoot', 'WINDIR', 'SystemDrive', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH', 'APPDATA', 'LOCALAPPDATA', 'PROGRAMDATA', 'PROGRAMFILES', 'PROGRAMFILES(X86)', 'PROCESSOR_ARCHITECTURE', 'PROCESSOR_IDENTIFIER', 'NUMBER_OF_PROCESSORS', 'OS', 'PATHEXT', 'COMSPEC']; // רשימת משתני Windows הנחוצים בלבד.
+    const rcloneEnv = Object.fromEntries(nomesAmbiente.filter((name) => process.env[name] !== undefined).map((name) => [name, process.env[name]])); // לא יורשים סודות או Tokens מתהליך Electron.
+    Object.assign(rcloneEnv, { TMPDIR: tmpRclone, TEMP: tmpRclone, TMP: tmpRclone, RCLONE_WEBDAV_BEARER_TOKEN: token }); // מוסיפים תיקיית זמניים ו-Token מקומי בלבד.
     const proc = spawn(this.rclonePath, args, {
       windowsHide: true,
       stdio: ['ignore', 'pipe', 'pipe'],
       // Belt and braces: some rclone code paths use os.TempDir() instead of --temp-dir.
-      env: { ...process.env, TMPDIR: tmpRclone, TEMP: tmpRclone, TMP: tmpRclone },
+      env: rcloneEnv, // מעבירים רק את סביבת העבודה הדרושה ואת Token ה-WebDAV המקומי.
     });
     this.proc = proc;
     let lastErr = '';
@@ -133,14 +143,14 @@ class Mounter {
     proc.stdout.on('data', onData);
     proc.stderr.on('data', onData);
     let exited = false;
-    proc.on('exit', (code) => { exited = true; this.log('rclone exited with code', code); if (this.proc === proc) { this.proc = null; this.mode = null; this.letter = null; if (this.onUnexpectedExit) this.onUnexpectedExit(code); } });
+    proc.on('exit', (code) => { exited = true; this.log('rclone הסתיים עם קוד', code); if (this.proc === proc) { this.proc = null; this.mode = null; this.letter = null; if (this.onUnexpectedExit) this.onUnexpectedExit(code); } });
     for (let i = 0; i < 60; i++) {
-      if (exited) throw new Error('rclone could not mount: ' + lastErr);
+      if (exited) throw new Error('rclone לא הצליח לחבר את הכונן: ' + lastErr);
       if (await driveExists(letter)) { this.mode = 'rclone'; this.letter = letter; return { mode: 'rclone', letter }; }
       await sleep(500);
     }
     this.unmount();
-    throw new Error('Timed out waiting for the drive to appear. ' + lastErr);
+    throw new Error('תם הזמן להמתנה להופעת הכונן. ' + lastErr);
   }
 
   _run(cmd, args) {
@@ -150,7 +160,7 @@ class Mounter {
   async _mountNetUse({ letter, port }) {
     await this._run('sc', ['start', 'WebClient']);
     const r = await this._run('net', ['use', `${letter}:`, `http://127.0.0.1:${port}/`, '/persistent:no']);
-    if (!r.ok) throw new Error('Native mode failed (net use): ' + r.out.trim() + '\nInstall WinFsp (winfsp.dev) for full mode.');
+    if (!r.ok) throw new Error('המצב המובנה נכשל (net use): ' + r.out.trim() + '\nהתקינו WinFsp (winfsp.dev) כדי להשתמש במצב מלא.');
     this.mode = 'netuse'; this.letter = letter;
     return { mode: 'netuse', letter };
   }

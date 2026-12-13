@@ -17,6 +17,7 @@ function norm(p) {
 const keyOf = (p) => norm(p).toLowerCase(); // Windows: nomes sem diferenciar maiúsculas
 const parentOf = (p) => { const n = norm(p); const i = n.lastIndexOf('/'); return i <= 0 ? '/' : n.slice(0, i); };
 const baseOf = (p) => { const n = norm(p); return n.slice(n.lastIndexOf('/') + 1); };
+const TRASH_DEFAULT = '/סל מחזור'; // תיקיית ברירת המחדל לסל המחזור.
 /** Identifica a mensagem de uma parte: "tdc:12" (canal principal), "c123:45" (canal), "self:9" (Mensagens Salvas)... */
 const tagParte = (pt) => (pt.chat ? (pt.chat.type === 'self' ? 'self' : (pt.chat.type === 'channel' ? 'c' : pt.chat.type === 'chat' ? 'g' : 'u') + pt.chat.id) + ':' + pt.msgId : 'tdc:' + pt.msgId);
 
@@ -109,6 +110,46 @@ class IndexStore {
 
   get(p) { return this.nodes.get(keyOf(p)) || null; }
 
+  trashPath() {
+    if (!this.meta.trashPath) return null; // אין נתיב שמור.
+    const p = norm(this.meta.trashPath); // מנרמלים את הערך מהאינדקס.
+    const valid = p === TRASH_DEFAULT || p === '/סל מחזור (Tele2Drive)' || /^\/סל מחזור \(Tele2Drive\) \d+$/.test(p); // מקבלים רק שמות סל שהאפליקציה יוצרת.
+    return valid ? p : null; // לא מתייחסים לנתיב שרירותי כאל סל מחזור.
+  }
+
+  isTrashPath(p) {
+    const trash = this.trashPath(); // קוראים את הנתיב השמור.
+    if (!trash) return false; // לפני יצירת סל המחזור אין נתיב שמור.
+    const k = keyOf(trash), n = keyOf(p); // משווים נתיבים ללא תלות באותיות.
+    return n === k || n.startsWith(k + '/'); // מזהים את התיקייה ואת כל מה שבתוכה.
+  }
+
+  isOriginalPathTrashed(p) {
+    const k = keyOf(p); // מנרמלים את הנתיב המקורי.
+    for (const node of this.nodes.values()) {
+      if (node.trashOriginalPath && keyOf(node.trashOriginalPath) === k) return true; // מזהים פריט שהועבר מסלול זה לסל.
+    }
+    return false; // אין פריט בסל שמקורו בנתיב.
+  }
+
+  ensureTrashPath() {
+    let trash = this.trashPath(); // משתמשים בנתיב קיים אם כבר נוצר.
+    if (!trash) {
+      trash = TRASH_DEFAULT; // מנסים קודם את השם העברי.
+      if (this.get(trash)) {
+        const base = '/סל מחזור (Tele2Drive)'; // נמנעים מהשתלטות על תיקייה קיימת של המשתמש.
+        trash = base;
+        for (let i = 2; this.get(trash); i++) trash = `${base} ${i}`; // בוחרים שם פנוי.
+      }
+      this.meta.trashPath = trash; // שומרים את הנתיב באינדקס המשותף.
+    }
+    const existing = this.get(trash); // בודקים אם תיקיית הסל קיימת.
+    if (existing && existing.type !== 'dir') throw Object.assign(new Error('נתיב סל המחזור תפוס על ידי קובץ.'), { code: 'EEXIST' }); // לא דורסים קובץ קיים.
+    if (!existing) this.mkdirp(trash, true); // יוצרים את התיקייה אם חסרה.
+    this.changed(); // מפיצים את נתיב הסל לכל המחשבים.
+    return trash; // מחזירים את הנתיב לשימוש WebDAV.
+  }
+
   list(p) {
     const set = this.children.get(keyOf(p));
     if (!set) return [];
@@ -120,7 +161,7 @@ class IndexStore {
     if (n === '/') return this.nodes.get('/');
     const existing = this.get(n);
     if (existing) {
-      if (existing.type !== 'dir') throw Object.assign(new Error('A file with that name already exists'), { code: 'ENOTDIR' });
+      if (existing.type !== 'dir') throw Object.assign(new Error('כבר קיים קובץ בשם זה'), { code: 'ENOTDIR' });
       return existing;
     }
     this.mkdirp(parentOf(n), true);
@@ -134,9 +175,9 @@ class IndexStore {
 
   mkdir(p) {
     const n = norm(p);
-    if (this.get(n)) throw Object.assign(new Error('Already exists'), { code: 'EEXIST' });
+    if (this.get(n)) throw Object.assign(new Error('כבר קיים'), { code: 'EEXIST' });
     const parent = this.get(parentOf(n));
-    if (!parent || parent.type !== 'dir') throw Object.assign(new Error('Parent folder does not exist'), { code: 'ENOENT' });
+    if (!parent || parent.type !== 'dir') throw Object.assign(new Error('תיקיית האב אינה קיימת'), { code: 'ENOENT' });
     const node = this.mkdirp(n, true);
     this.changed();
     return node;
@@ -146,11 +187,12 @@ class IndexStore {
   putFile(p, { size, parts, mtime }) {
     const n = norm(p);
     const parent = this.get(parentOf(n));
-    if (!parent || parent.type !== 'dir') throw Object.assign(new Error('Parent folder does not exist'), { code: 'ENOENT' });
+    if (!parent || parent.type !== 'dir') throw Object.assign(new Error('תיקיית האב אינה קיימת'), { code: 'ENOENT' });
     const old = this.get(n);
-    if (old && old.type === 'dir') throw Object.assign(new Error('It is a folder'), { code: 'EISDIR' });
+    if (old && old.type === 'dir') throw Object.assign(new Error('זהו תיקייה'), { code: 'EISDIR' });
     const now = Date.now();
-    const node = { path: old ? old.path : n, type: 'file', size, parts, mtime: mtime || now, ctime: old ? old.ctime : now };
+    const node = { path: old ? old.path : n, type: 'file', size, parts, mtime: mtime || now, ctime: old ? old.ctime : now }; // יוצרים רשומת קובץ מעודכנת.
+    if (old && old.trashOriginalPath) { node.trashOriginalPath = old.trashOriginalPath; node.trashDeletedAt = old.trashDeletedAt; } // שומרים את פרטי השחזור בעת כתיבה מחדש בסל.
     if (old) this.nodes.set(keyOf(n), node); else this._insert(node);
     this._clearTomb(keyOf(n));
     this.changed();
@@ -160,9 +202,9 @@ class IndexStore {
   /** Remove arquivo ou pasta (recursivo). Retorna todas as partes removidas. */
   remove(p) {
     const k = keyOf(p);
-    if (k === '/') throw Object.assign(new Error('Cannot delete the root'), { code: 'EPERM' });
+    if (k === '/') throw Object.assign(new Error('לא ניתן למחוק את תיקיית השורש'), { code: 'EPERM' });
     const node = this.nodes.get(k);
-    if (!node) throw Object.assign(new Error('Not found'), { code: 'ENOENT' });
+    if (!node) throw Object.assign(new Error('לא נמצא'), { code: 'ENOENT' });
     const removed = [];
     const now = Date.now();
     const walk = (key) => {
@@ -183,18 +225,20 @@ class IndexStore {
   /** Move/renomeia. Só mexe no índice: nada é reenviado ao Telegram. */
   move(from, to, overwrite) {
     const src = this.get(from);
-    if (!src) throw Object.assign(new Error('Source does not exist'), { code: 'ENOENT' });
-    const dst = norm(to);
+    if (!src) throw Object.assign(new Error('פריט המקור אינו קיים'), { code: 'ENOENT' });
+    const dst = norm(to); // מנרמלים את נתיב היעד.
+    const sourceInTrash = this.isTrashPath(src.path); // בודקים אם המקור נמצא בסל המחזור.
+    const destinationInTrash = this.isTrashPath(dst); // בודקים אם היעד נמצא בסל המחזור.
     if (keyOf(dst) === keyOf(from) && src.path === dst) return [];
     if ((keyOf(dst) + '/').startsWith(keyOf(from) + '/') && keyOf(dst) !== keyOf(from)) {
-      throw Object.assign(new Error('Cannot move a folder into itself'), { code: 'EINVAL' });
+      throw Object.assign(new Error('לא ניתן להעביר תיקייה לתוך עצמה'), { code: 'EINVAL' });
     }
     const parent = this.get(parentOf(dst));
-    if (!parent || parent.type !== 'dir') throw Object.assign(new Error('Destination folder does not exist'), { code: 'ENOENT' });
+    if (!parent || parent.type !== 'dir') throw Object.assign(new Error('תיקיית היעד אינה קיימת'), { code: 'ENOENT' });
     let removed = [];
     const existing = this.get(dst);
     if (existing && keyOf(dst) !== keyOf(from)) {
-      if (!overwrite) throw Object.assign(new Error('Destination already exists'), { code: 'EEXIST' });
+      if (!overwrite) throw Object.assign(new Error('פריט היעד כבר קיים'), { code: 'EEXIST' });
       removed = this.remove(dst);
     }
     // coleta subárvore
@@ -213,9 +257,11 @@ class IndexStore {
     this.children.get(keyOf(parentOf(srcPath)))?.delete(srcKey);
     // reinsere com novo caminho (pais antes dos filhos)
     for (const nd of items) {
-      nd.path = dst + nd.path.slice(srcPath.length);
-      this._insert(nd);
-      this._clearTomb(keyOf(nd.path));
+      if (!sourceInTrash && destinationInTrash) { nd.trashOriginalPath = nd.path; nd.trashDeletedAt = now; } // שומרים נתיב מקור וזמן מחיקה לצורך שחזור.
+      else if (sourceInTrash && !destinationInTrash) { delete nd.trashOriginalPath; delete nd.trashDeletedAt; } // מנקים סימון סל בעת שחזור.
+      nd.path = dst + nd.path.slice(srcPath.length); // מעדכנים את נתיב הפריט.
+      this._insert(nd); // מחזירים את הפריט לעץ.
+      this._clearTomb(keyOf(nd.path)); // מבטלים מחיקה קודמת בנתיב היעד.
     }
     this.changed();
     return removed;
@@ -223,11 +269,13 @@ class IndexStore {
 
   copy(from, to, overwrite) {
     const src = this.get(from);
-    if (!src) throw Object.assign(new Error('Source does not exist'), { code: 'ENOENT' });
-    const dst = norm(to);
+    if (!src) throw Object.assign(new Error('פריט המקור אינו קיים'), { code: 'ENOENT' });
+    const dst = norm(to); // מנרמלים את נתיב היעד.
+    const sourceInTrash = this.isTrashPath(src.path); // מזהים אם המקור בסל.
+    const destinationInTrash = this.isTrashPath(dst); // מזהים אם היעד בסל.
     let removed = [];
     if (this.get(dst)) {
-      if (!overwrite) throw Object.assign(new Error('Destination already exists'), { code: 'EEXIST' });
+      if (!overwrite) throw Object.assign(new Error('פריט היעד כבר קיים'), { code: 'EEXIST' });
       removed = this.remove(dst);
     }
     const srcPath = src.path;
@@ -239,10 +287,12 @@ class IndexStore {
     };
     walk(keyOf(from));
     for (const nd of items) {
-      const copy = JSON.parse(JSON.stringify(nd));
-      copy.path = dst + nd.path.slice(srcPath.length);
-      this._insert(copy); // cópia compartilha as mesmas mensagens (sem reenviar)
-      this._clearTomb(keyOf(copy.path));
+      const copy = JSON.parse(JSON.stringify(nd)); // מעתיקים את רשומת המקור.
+      if (!sourceInTrash && destinationInTrash) { copy.trashOriginalPath = nd.path; copy.trashDeletedAt = Date.now(); } // העתקה לסל מקבלת פרטי שחזור.
+      else if (sourceInTrash && !destinationInTrash) { delete copy.trashOriginalPath; delete copy.trashDeletedAt; } // העתקה מחוץ לסל אינה נשארת מסומנת כמחוקה.
+      copy.path = dst + nd.path.slice(srcPath.length); // מעדכנים את נתיב העותק.
+      this._insert(copy); // העותק משתף את אותן הודעות Telegram.
+      this._clearTomb(keyOf(copy.path)); // מבטלים tombstone ביעד.
     }
     this.changed();
     return removed;

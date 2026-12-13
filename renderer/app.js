@@ -43,8 +43,15 @@ function render(s) {
   // take the app key (public build) or show the QR code — so Options and Log stay out of the way.
   document.querySelector('nav').classList.toggle('oculto', !logado);
   document.querySelectorAll('.nav').forEach((b) => b.classList.remove('oculto'));
-  $('usuario').innerHTML = s.user ? `Signed in as<br><b></b>` : '';
-  if (s.user) $('usuario').querySelector('b').textContent = s.user.name || s.user.phone;
+  const usuario = $('usuario'); // מאפסים את אזור המשתמש.
+  usuario.replaceChildren(); // מסירים תוכן קודם בלי לפרש HTML.
+  if (s.user) {
+    usuario.append('Signed in as'); // מוסיפים תווית קבועה.
+    usuario.append(document.createElement('br')); // מוסיפים מעבר שורה.
+    const nomeUsuario = document.createElement('b'); // יוצרים רכיב שם.
+    nomeUsuario.textContent = s.user.name || s.user.phone || ''; // מציגים פרטי חשבון כטקסט בלבד.
+    usuario.append(nomeUsuario); // מצרפים את השם לממשק.
+  }
 
   const semChave = !s.hasApi;
   const publico = s.variante === 'public';
@@ -61,7 +68,7 @@ function render(s) {
     $('linhaTrocarChave').classList.toggle('oculto', !(publico && !formChave));
     const reconectando = s.status === 'reconectando';
     $('passoReconectando').classList.toggle('oculto', !reconectando);
-    $('dicaReconectando').textContent = s.semRede ? 'No internet, or Telegram did not answer. Retrying on its own... (your login is still saved)' : 'Using your saved login. No need to scan again.';
+    $('dicaReconectando').textContent = s.semRede ? 'אין חיבור לאינטרנט או ש־Telegram לא הגיבה. מתבצע ניסיון התחברות חוזר אוטומטית... (פרטי ההתחברות נשמרו)' : 'נעשה שימוש בפרטי ההתחברות השמורים. אין צורך לסרוק שוב.';
     const inicio = s.status === 'desconectado' || s.status === 'aguardando-qr';
     $('abas').classList.toggle('oculto', !inicio || formChave);
     $('passoQr').classList.toggle('oculto', formChave || !(inicio && aba === 'qr'));
@@ -84,47 +91,71 @@ function render(s) {
   const m = s.mounted;
   $('disco').classList.toggle('montado', !!m);
   $('discoTitulo').textContent = m ? `Tele2Drive (${m.letter}:)` : 'Tele2Drive';
-  $('discoSub').textContent = m ? 'Mounted — open it in File Explorer like a normal drive' : (logado ? 'Ready to mount' : 'Disconnected');
+  $('discoSub').textContent = m ? 'מחובר — אפשר לפתוח בסייר הקבצים כמו כונן רגיל' : (logado ? 'מוכן לחיבור' : 'מנותק');
   $('discoUso').textContent = `${fmt(s.stats.bytes)} used · unlimited space`;
   $('btMontar').classList.toggle('oculto', !!m);
   $('btAbrir').classList.toggle('oculto', !m);
   $('btDesmontar').classList.toggle('oculto', !m);
   $('letra').disabled = !!m;
-  const sel = $('letra');
-  const letras = [...new Set([...(m ? [m.letter] : []), ...s.freeLetters])].sort();
-  const atual = m ? m.letter : (sel.value || s.letter);
+  const sel = $('letra'); // שומרים הפניה לבורר אות הכונן.
+  const letras = [...new Set([...(m ? [m.letter] : []), ...s.freeLetters])]
+    .map((L) => String(L).toUpperCase()).filter((L) => /^[A-Z]$/.test(L)).sort(); // מקבלים אותיות כונן בלבד.
+  const atual = m ? m.letter : (sel.value || s.letter); // שומרים את הבחירה הקיימת.
   if (sel.dataset.l !== letras.join()) {
-    sel.innerHTML = letras.map((L) => `<option value="${L}">${L}:</option>`).join('');
-    sel.dataset.l = letras.join();
+    sel.replaceChildren(); // מסירים אפשרויות קודמות בלי לפרש HTML.
+    for (const L of letras) {
+      const option = document.createElement('option'); // יוצרים אפשרות חדשה.
+      option.value = L; // מגדירים ערך אות כונן.
+      option.textContent = `${L}:`; // מציגים את האות כטקסט.
+      sel.append(option); // מוסיפים את האפשרות לבורר.
+    }
+    sel.dataset.l = letras.join(); // שומרים חתימה של רשימת האותיות.
   }
   sel.value = letras.includes(atual) ? atual : (letras.includes(s.letter) ? s.letter : letras[letras.length - 1] || '');
   $('nArq').textContent = s.stats.files.toLocaleString('en-US');
   $('nPastas').textContent = s.stats.dirs.toLocaleString('en-US');
   $('nUso').textContent = fmt(s.stats.bytes);
-  $('nModo').textContent = m ? (m.mode === 'rclone' ? 'Full' : 'Native') : '—';
+  $('nModo').textContent = m ? (m.mode === 'rclone' ? 'מלא' : 'מובנה') : '—';
   $('avisoWinfsp').classList.toggle('oculto', s.winfsp);
+  $('avisoCacheCifraDrive').classList.toggle('oculto', !s.cacheUnsafe); // מתריעים אם מטמון פעיל עלול להכיל תוכן מפוענח.
   if (s.channel) $('nomeCanal').textContent = s.channel.title;
   const mi = s.miniaturas;
-  $('infoMiniaturas').textContent = !mi || !mi.ligado ? 'Off.' : !s.mounted ? 'Starts when the drive is mounted.'
-    : mi.total ? `${mi.feitos.toLocaleString('en-US')} of ${mi.total.toLocaleString('en-US')} ready${mi.rodando ? ' — preparing...' : mi.feitos >= mi.total ? ' ✓' : ''}` : (mi.ativo ? 'Starting...' : '');
-  $('infoPrevias').textContent = s.previas ? `In use: ${fmt(s.previas.bytes)} of ${fmt(s.previas.limite)} (${s.previas.arquivos.toLocaleString('en-US')} previews)` : (s.cachePreviasMB === 0 ? 'Off: nothing is stored on disk.' : '');
+  $('infoMiniaturas').textContent = !mi || !mi.ligado ? 'כבוי.' : !s.mounted ? 'הפעולה מתחילה כאשר הכונן מחובר.'
+    : mi.total ? `${mi.feitos.toLocaleString('he-IL')} מתוך ${mi.total.toLocaleString('he-IL')} מוכנים${mi.rodando ? ' — בהכנה...' : mi.feitos >= mi.total ? ' ✓' : ''}` : (mi.ativo ? 'מתחיל...' : '');
+  $('infoPrevias').textContent = s.previas ? `בשימוש: ${fmt(s.previas.bytes)} מתוך ${fmt(s.previas.limite)} (${s.previas.arquivos.toLocaleString('he-IL')} תמונות ממוזערות)` : (s.cachePreviasMB === 0 ? 'כבוי: לא נשמר מידע בדיסק.' : '');
   $('infoPastaCache').textContent = s.pastaCache || '';
   renderCifra(s.cifra);
   renderChave(s.apiKey);
 
-  const at = $('atividade');
-  if (!s.activity.length) at.innerHTML = '<p class="vazio">No transfers right now.</p>';
-  else {
-    at.innerHTML = '';
+  const at = $('atividade'); // אזור הצגת ההעברות.
+  if (!s.activity.length) {
+    const vazio = document.createElement('p'); // יוצרים הודעת מצב ריק.
+    vazio.className = 'vazio'; // שומרים על העיצוב הקיים.
+    vazio.textContent = 'No transfers right now.'; // מציגים טקסט קבוע.
+    at.replaceChildren(vazio); // מחליפים תוכן בלי לפרש HTML.
+  } else {
+    at.replaceChildren(); // מנקים העברות קודמות.
     for (const a of s.activity) {
-      const pct = a.total ? Math.min(100, (a.done / a.total) * 100) : 0;
-      const el = document.createElement('div');
-      el.className = 'item';
-      el.innerHTML = `<span class="tipo"></span><span class="nome"></span><span></span><div class="barra"><i style="width:${pct.toFixed(1)}%"></i></div>`;
-      el.children[0].textContent = a.type;
-      el.children[1].textContent = a.name;
-      el.children[2].textContent = a.total ? `${fmt(a.done)} / ${fmt(a.total)}` : fmt(a.done);
-      at.appendChild(el);
+      const total = Math.max(0, Number(a.total) || 0); // מנרמלים גודל כולל.
+      const done = Math.max(0, Number(a.done) || 0); // מנרמלים התקדמות.
+      const pct = total ? Math.min(100, (done / total) * 100) : 0; // מגבילים התקדמות לטווח בטוח.
+      const el = document.createElement('div'); // יוצרים שורת העברה.
+      el.className = 'item'; // מגדירים עיצוב שורה.
+      const tipo = document.createElement('span'); // יוצרים תווית סוג פעולה.
+      tipo.className = 'tipo'; // מגדירים עיצוב.
+      tipo.textContent = String(a.type || ''); // מציגים ערך כטקסט.
+      const nome = document.createElement('span'); // יוצרים שם קובץ.
+      nome.className = 'nome'; // מגדירים עיצוב.
+      nome.textContent = String(a.name || ''); // מציגים שם קובץ כטקסט בלבד.
+      const tamanho = document.createElement('span'); // יוצרים תווית גודל.
+      tamanho.textContent = total ? `${fmt(done)} / ${fmt(total)}` : fmt(done); // מציגים התקדמות.
+      const barra = document.createElement('div'); // יוצרים פס התקדמות.
+      barra.className = 'barra'; // מגדירים עיצוב.
+      const preenchimento = document.createElement('i'); // יוצרים את החלק המלא של הפס.
+      preenchimento.style.width = `${pct.toFixed(1)}%`; // מגדירים רוחב מספרי בלבד.
+      barra.append(preenchimento); // מצרפים את המילוי לפס.
+      el.append(tipo, nome, tamanho, barra); // מרכיבים את שורת ההעברה.
+      at.append(el); // מוסיפים את השורה לממשק.
     }
   }
   const log = $('log');
@@ -150,7 +181,7 @@ function normalizaTelefone(p) {
   return '+' + d;
 }
 
-const previa = () => { const v = $('tel').value.trim(); const n = normalizaTelefone(v); $('telPrevia').textContent = v ? (n ? 'The code will be sent to: ' + n : 'Incomplete number: include the country code, e.g. +1 555 000 0000.') : ''; };
+const previa = () => { const v = $('tel').value.trim(); const n = normalizaTelefone(v); $('telPrevia').textContent = v ? (n ? 'הקוד יישלח אל: ' + n : 'מספר לא מלא: יש לכלול קידומת מדינה, לדוגמה ‎+972 50 000 0000.') : ''; };
 $('tel').addEventListener('input', previa);
 document.querySelectorAll('.aba').forEach((b) => b.addEventListener('click', () => {
   aba = b.dataset.aba;
@@ -162,34 +193,35 @@ document.querySelectorAll('.aba').forEach((b) => b.addEventListener('click', () 
 api.aoErro((m) => { toast(m, true); qrPedido = aba === 'qr'; setTimeout(() => { qrPedido = false; if (estado) render(estado); }, 5000); });
 $('btCodigo').onclick = async () => {
   const r = await chamar($('btCodigo'), 'enviarCodigo', $('tel').value);
-  if (r) { $('dicaCod').textContent = r.viaApp ? 'The code arrived in the Telegram app (chat "Telegram").' : 'The code was sent by SMS.'; setTimeout(() => $('cod').focus(), 50); }
+  if (r) { $('dicaCod').textContent = r.viaApp ? 'הקוד התקבל באפליקציית Telegram (בשיחה "Telegram").' : 'הקוד נשלח בהודעת SMS.'; setTimeout(() => $('cod').focus(), 50); }
 };
 $('btVoltarTel').onclick = () => { aba = 'tel'; render({ ...estado, status: 'desconectado' }); };
 $('btEntrar').onclick = async () => {
   const r = await chamar($('btEntrar'), 'entrar', $('cod').value);
-  if (r && !r.needPassword) toast('Signed in! Mounting the drive...');
+  if (r && !r.needPassword) toast('התחברת בהצלחה! הכונן מתחבר...');
   if (r && r.needPassword) setTimeout(() => $('senha').focus(), 50);
 };
 $('btSenha').onclick = async () => {
   const r = await chamar($('btSenha'), 'senha', $('senha').value);
   $('senha').value = '';
-  if (r) toast('Signed in! Mounting the drive...');
+  if (r) toast('התחברת בהצלחה! הכונן מתחבר...');
 };
 for (const [inp, bt] of [['tel', 'btCodigo'], ['cod', 'btEntrar'], ['senha', 'btSenha']]) {
   $(inp).addEventListener('keydown', (e) => { if (e.key === 'Enter') $(bt).click(); });
 }
 
 $('btMontar').onclick = async () => {
-  toast('Mounting the drive...');
-  if (await chamar($('btMontar'), 'montar', $('letra').value)) toast('Drive mounted! Open File Explorer.');
+  toast('מחבר את הכונן...');
+  if (await chamar($('btMontar'), 'montar', $('letra').value)) toast('הכונן חובר! אפשר לפתוח את סייר הקבצים.');
 };
 $('btAbrir').onclick = () => api.abrirUnidade();
 $('btOutraConta').onclick = () => { qrPedido = false; api.pararReconexao(); };
-$('btWinfsp').onclick = async () => { toast('Installing WinFsp... confirm the Windows prompt.'); if (await chamar($('btWinfsp'), 'instalarWinfsp')) toast('WinFsp installed! The drive now accepts files of any size.'); };
+$('btWinfsp').onclick = async () => { toast('מתקין את WinFsp... יש לאשר את ההודעה של Windows.'); if (await chamar($('btWinfsp'), 'instalarWinfsp')) toast('WinFsp הותקן! הכונן יכול כעת לקבל קבצים בכל גודל.'); };
 $('btDesmontar').onclick = () => chamar($('btDesmontar'), 'desmontar');
 $('letra').addEventListener('focus', () => api.letras());
 
 let pastaCacheEscolhida; // undefined = unchanged; '' = default
+let modoEnvioAtual = 'direto'; // שומרים את מצב ההעלאה שנשמר בהגדרות.
 const modoEscolhido = () => (document.querySelector('input[name=modoEnvio]:checked') || {}).value || 'direto';
 const atualizaModo = () => $('lblCache').classList.toggle('oculto', modoEscolhido() !== 'cache');
 document.querySelectorAll('input[name=modoEnvio]').forEach((r) => r.addEventListener('change', atualizaModo));
@@ -200,7 +232,10 @@ async function carregarOpcoes() {
   $('optAutoStart').checked = o.autoStart;
   $('optCache').value = o.cacheSizeGB;
   $('optMiniaturas').checked = o.miniaturas;
-  document.querySelectorAll('input[name=modoEnvio]').forEach((r) => { r.checked = r.value === o.modoEnvio; });
+  modoEnvioAtual = o.modoEnvio; // שומרים את הערך שהיה מוגדר לפני השמירה.
+  document.querySelectorAll('input[name=modoEnvio]').forEach((r) => { r.checked = r.value === (o.cacheBlocked ? 'direto' : o.modoEnvio); });
+  $('modoCache').disabled = !!o.cacheBlocked; // חוסמים בחירת מטמון כאשר קבצים מוצפנים עלולים להישמר מפוענחים.
+  $('avisoCacheCifra').classList.toggle('oculto', !o.cacheBlocked); // מציגים הסבר על החסימה.
   const sel = $('optPrevias');
   if (![...sel.options].some((x) => Number(x.value) === o.cachePreviasMB)) sel.add(new Option(`${o.cachePreviasMB} MB`, String(o.cachePreviasMB)));
   sel.value = String(o.cachePreviasMB);
@@ -210,16 +245,17 @@ async function carregarOpcoes() {
 }
 $('btPastaCache').onclick = async () => {
   const p = await chamar($('btPastaCache'), 'escolherPastaCache');
-  if (p) { pastaCacheEscolhida = p; $('infoPastaCache').textContent = p + '  (click Save)'; }
+  if (p) { pastaCacheEscolhida = p; $('infoPastaCache').textContent = p + '  (לחצו על שמירה)'; }
 };
-$('btPastaPadrao').onclick = () => { pastaCacheEscolhida = ''; $('infoPastaCache').textContent = 'Default folder (click Save)'; };
+$('btPastaPadrao').onclick = () => { pastaCacheEscolhida = ''; $('infoPastaCache').textContent = 'תיקיית ברירת מחדל (לחצו על שמירה)'; };
 $('btSalvarOpc').onclick = async () => {
   const o = { autoMount: $('optAutoMount').checked, autoStart: $('optAutoStart').checked, cacheSizeGB: Number($('optCache').value), miniaturas: $('optMiniaturas').checked, modoEnvio: modoEscolhido(), cachePreviasMB: Number($('optPrevias').value) };
+  if (modoEnvioAtual === 'cache' && o.modoEnvio === 'direto' && !confirm('לפני מעבר להעלאה ישירה, ודאו שכל ההעלאות והעריכות הסתיימו. שינוי מצב מנתק ומחבר מחדש את הכונן. להמשיך?')) return;
   if (pastaCacheEscolhida !== undefined) o.pastaCache = pastaCacheEscolhida;
   const r = await chamar($('btSalvarOpc'), 'salvarOpcoes', o);
   if (!r) return;
   pastaCacheEscolhida = undefined;
-  toast(r.remontar === 'feito' ? 'Options saved. The drive was remounted with the new mode.' : r.remontar === 'depois' ? 'Options saved. The new mode applies when the uploads finish and the drive is mounted again.' : 'Options saved.');
+  toast(r.remontar === 'feito' ? 'Options saved. The drive was remounted with the new mode.' : r.remontar === 'depois' ? 'Options saved. The new mode applies when the uploads finish and the drive is mounted again.' : 'ההגדרות נשמרו.');
   carregarOpcoes();
 };
 
@@ -239,13 +275,13 @@ const recarregarEstado = () => chamar(null, 'estado').then((x) => x && render(x)
 async function salvarChave(idEl, hashEl, botao, primeiraVez) {
   const id = $(idEl).value.trim();
   const hash = $(hashEl).value.trim();
-  if (!id || !hash) return toast('Fill in both api_id and api_hash.', true);
+  if (!id || !hash) return toast('יש למלא גם api_id וגם api_hash.', true);
   if (!primeiraVez && !confirm('Save this app key? If you are signed in, you will be signed out and will have to scan the QR code again.')) return;
   const cartao = $(idEl).closest('.cartao');
   const erroEl = cartao && cartao.querySelector('.erro-inline');
   if (erroEl) erroEl.classList.add('oculto');
   const rotulo = botao && botao.textContent;
-  if (primeiraVez && botao) { botao.disabled = true; botao.textContent = 'Checking with Telegram...'; }
+  if (primeiraVez && botao) { botao.disabled = true; botao.textContent = 'בודק מול Telegram...'; }
   try {
     if (primeiraVez) {
       // Ask Telegram first: a wrong key would otherwise leave the user staring at a QR code
@@ -259,7 +295,7 @@ async function salvarChave(idEl, hashEl, botao, primeiraVez) {
     }
     if (await chamar(botao, 'salvarChaveApi', id, hash)) {
       $(idEl).value = ''; $(hashEl).value = '';
-      toast('App key accepted. Scan the QR code to sign in.');
+      toast('מפתח האפליקציה אושר. סרקו את קוד ה־QR כדי להתחבר.');
       editandoChave = false;
       telaAtual = 'unidade';       // the drive screen now shows the QR code
       qrPedido = false;            // let the QR code start on the next update
@@ -276,7 +312,7 @@ $('btCancelarChave').onclick = () => { editandoChave = false; qrPedido = false; 
 $('btLimparChave').onclick = async () => {
   if (!confirm('Go back to the key built into this copy? You will be signed out if you are logged in.')) return;
   if (await chamar($('btLimparChave'), 'limparChaveApi')) {
-    toast('Back to the built-in key.');
+    toast('חזרה למפתח המובנה.');
     carregarOpcoes(); recarregarEstado();
   }
 };
@@ -284,35 +320,43 @@ $('btLimparChave').onclick = async () => {
 // ---------- optional encryption ----------
 function renderCifra(c) {
   if (!c) return;
+  const cacheRadio = $('modoCache'); // אפשרות מטמון העלאה מקומי.
+  const cacheBloqueado = !!c.cacheBlocked; // המנוע קובע אם מטמון עלול לשמור תוכן גלוי.
+  if (cacheRadio) cacheRadio.disabled = cacheBloqueado; // חוסמים מטמון שעלול להכיל תוכן מפוענח.
+  if (cacheBloqueado) {
+    $('avisoCacheCifra').classList.remove('oculto'); // מסבירים מדוע המטמון אינו זמין.
+    const direto = document.querySelector('input[name="modoEnvio"][value="direto"]');
+    if (direto) direto.checked = true; // בוחרים מצב בטוח בממשק.
+  } else if (cacheRadio) $('avisoCacheCifra').classList.add('oculto');
   $('cifraNova').classList.toggle('oculto', c.existe);
   $('cifraDesbloq').classList.toggle('oculto', !c.precisaSenha);
   $('cifraAtiva').classList.toggle('oculto', !(c.existe && c.desbloqueada));
   if (document.activeElement !== $('optCifrar')) $('optCifrar').checked = c.ligado;
-  $('cifraStatus').textContent = !c.existe ? 'Off.'
-    : c.precisaSenha ? 'This account has encrypted files. Enter the password to open them on this computer.'
-    : c.ligado ? '🔒 On: the next uploaded files are encrypted.' : 'Off for the next uploads (files already encrypted still open).';
+  $('cifraStatus').textContent = !c.existe ? 'כבוי.'
+    : c.precisaSenha ? 'בחשבון זה קיימים קבצים מוצפנים. הזינו את הסיסמה כדי לפתוח אותם במחשב זה.'
+    : c.ligado ? '🔒 פעיל: הקבצים הבאים שיועלו יוצפנו.' : 'כבוי עבור ההעלאות הבאות (קבצים שכבר הוצפנו עדיין ייפתחו).';
 }
 const limpaSenhas = () => ['cifraSenha1', 'cifraSenha2', 'cifraSenhaDesbloq', 'cifraAtual', 'cifraNova1', 'cifraNova2'].forEach((id) => { $(id).value = ''; });
 $('btCifraLigar').onclick = async () => {
-  if ($('cifraSenha1').value.length < 6) return toast('The password must be at least 6 characters.', true);
-  if ($('cifraSenha1').value !== $('cifraSenha2').value) return toast('The two passwords are not the same.', true);
+  if ($('cifraSenha1').value.length < 6) return toast('הסיסמה חייבת להכיל לפחות 6 תווים.', true);
+  if ($('cifraSenha1').value !== $('cifraSenha2').value) return toast('שתי הסיסמאות אינן זהות.', true);
   if (!confirm('Write this password down somewhere safe. If you forget it, nobody can open the encrypted files. Turn on encryption?')) return;
-  if (await chamar($('btCifraLigar'), 'cifraLigar', $('cifraSenha1').value)) { limpaSenhas(); toast('Encryption on.'); }
+  if (await chamar($('btCifraLigar'), 'cifraLigar', $('cifraSenha1').value)) { limpaSenhas(); toast('ההצפנה הופעלה.'); await carregarOpcoes(); }
 };
 $('btCifraDesbloq').onclick = async () => {
-  if (await chamar($('btCifraDesbloq'), 'cifraDesbloquear', $('cifraSenhaDesbloq').value)) { limpaSenhas(); toast('Password accepted: the encrypted files open here now.'); }
+  if (await chamar($('btCifraDesbloq'), 'cifraDesbloquear', $('cifraSenhaDesbloq').value)) { limpaSenhas(); toast('הסיסמה אושרה: כעת ניתן לפתוח כאן את הקבצים המוצפנים.'); await carregarOpcoes(); }
 };
 $('optCifrar').onchange = async () => {
   const r = await chamar(null, $('optCifrar').checked ? 'cifraLigar' : 'cifraDesligar', '');
-  if (r) toast($('optCifrar').checked ? 'The next files will be encrypted.' : 'Encryption off for the next uploads.');
+  if (r) { toast($('optCifrar').checked ? 'הקבצים הבאים יוצפנו.' : 'ההצפנה כבויה עבור ההעלאות הבאות.'); await carregarOpcoes(); }
 };
 $('btCifraTrocar').onclick = async () => {
-  if ($('cifraNova1').value !== $('cifraNova2').value) return toast('The two new passwords are not the same.', true);
-  if (await chamar($('btCifraTrocar'), 'cifraTrocar', $('cifraAtual').value, $('cifraNova1').value)) { limpaSenhas(); toast('Password changed.'); }
+  if ($('cifraNova1').value !== $('cifraNova2').value) return toast('שתי הסיסמאות החדשות אינן זהות.', true);
+  if (await chamar($('btCifraTrocar'), 'cifraTrocar', $('cifraAtual').value, $('cifraNova1').value)) { limpaSenhas(); toast('הסיסמה שונתה.'); }
 };
-$('btBackup').onclick = async () => { if (await chamar($('btBackup'), 'backup')) toast('Index saved to the channel.'); };
+$('btBackup').onclick = async () => { if (await chamar($('btBackup'), 'backup')) toast('האינדקס נשמר בערוץ.'); };
 $('btDados').onclick = () => api.abrirDados();
-$('btLimparPrevias').onclick = async () => { if (await chamar($('btLimparPrevias'), 'limparPrevias')) toast('Read cache cleared.'); };
+$('btLimparPrevias').onclick = async () => { if (await chamar($('btLimparPrevias'), 'limparPrevias')) toast('מטמון הקריאה נוקה.'); };
 $('btSair').onclick = async () => {
   if (!confirm('Sign out? The drive will be unmounted. The files stay in the Telegram channel.')) return;
   await chamar($('btSair'), 'sair');
@@ -326,9 +370,9 @@ function renderSync(sy) {
   const st = $('syncStatus');
   if (sy.rodando) {
     const p = sy.progresso;
-    st.textContent = p ? `Syncing "${p.conversa}"... ${p.vistos} checked, ${p.novos} new` : 'Syncing...';
-  } else if (sy.ultimo) st.textContent = `Last sync: ${quando(sy.ultimo)} · ${sy.marcadas} chat(s) selected`;
-  else st.textContent = sy.marcadas ? `${sy.marcadas} chat(s) selected. Click Sync now.` : 'Not synced yet. Select the chats below and click Sync now.';
+    st.textContent = p ? `מסנכרן את "${p.conversa}"... נבדקו ${p.vistos}, ${p.novos} חדשים` : 'הסנכרון מתבצע...';
+  } else if (sy.ultimo) st.textContent = `סנכרון אחרון: ${quando(sy.ultimo)} · נבחרו ${sy.marcadas} שיחות`;
+  else st.textContent = sy.marcadas ? `${sy.marcadas} chat(s) selected. Click Sync now.` : 'עדיין לא בוצע סנכרון. בחרו את השיחות הרצויות ולחצו על סנכרון כעת.';
   $('syncBarra').classList.toggle('oculto', !sy.rodando);
   $('btSincronizar').disabled = !!sy.rodando;
   if (document.activeElement !== $('optSyncAuto')) $('optSyncAuto').checked = sy.auto;
@@ -340,7 +384,7 @@ function renderSync(sy) {
     $('syncHorario').value = sy.horario;
     atualizaAgenda();
   }
-  $('syncProxima').textContent = !sy.auto ? 'Automatic sync is off.' : !sy.marcadas ? 'Select at least one chat for automatic sync to work.' : sy.proxima ? `Next sync: ${quando(Math.max(sy.proxima, Date.now()))}` : '';
+  $('syncProxima').textContent = !sy.auto ? 'הסנכרון האוטומטי כבוי.' : !sy.marcadas ? 'יש לבחור לפחות שיחה אחת כדי שהסנכרון האוטומטי יפעל.' : sy.proxima ? `הסנכרון הבא: ${quando(Math.max(sy.proxima, Date.now()))}` : '';
   desenharPastas(sy.pastas || []);
 }
 let pastasAssin = '';
@@ -360,7 +404,7 @@ function desenharPastas(lista) {
     if (p.off && !p.apagado) {
       const b = document.createElement('button');
       b.className = 'sec'; b.textContent = 'Bring back';
-      b.onclick = async () => { if (await chamar(b, 'reativarPasta', p.chave)) toast('Folder back in the drive. The files show up as they load.'); };
+      b.onclick = async () => { if (await chamar(b, 'reativarPasta', p.chave)) toast('התיקייה הוחזרה לכונן. הקבצים יופיעו עם טעינתם.'); };
       row.appendChild(b);
     }
     if (p.off || p.apagado) {
@@ -404,7 +448,7 @@ const escolha = () => (conversas || []).map(({ key, title, kind, ref, on }) => (
 $('filtroConv').addEventListener('input', () => conversas && desenharConversas());
 $('btMarcarMeus').onclick = () => { if (!conversas) return; conversas.forEach((c) => { c.on = c.kind === 'salvas' || c.criador; }); desenharConversas(); };
 $('btDesmarcar').onclick = () => { if (!conversas) return; conversas.forEach((c) => { c.on = false; }); desenharConversas(); };
-$('btSalvarConv').onclick = async () => { if (conversas && await chamar($('btSalvarConv'), 'salvarSync', { conversas: escolha() })) toast('Selection saved.'); };
+$('btSalvarConv').onclick = async () => { if (conversas && await chamar($('btSalvarConv'), 'salvarSync', { conversas: escolha() })) toast('הבחירה נשמרה.'); };
 $('optSyncAuto').onchange = () => chamar(null, 'salvarSync', { conversas: [], auto: $('optSyncAuto').checked });
 let agendaMexida = false;
 function atualizaAgenda() {
@@ -414,16 +458,16 @@ function atualizaAgenda() {
 for (const id of ['syncModo', 'syncIntervalo', 'syncHorario']) $(id).addEventListener('input', () => { agendaMexida = true; atualizaAgenda(); });
 $('btSalvarAgenda').onclick = async () => {
   const r = await chamar($('btSalvarAgenda'), 'salvarSync', { conversas: [], auto: $('optSyncAuto').checked, modo: $('syncModo').value, intervaloMin: Number($('syncIntervalo').value), horario: $('syncHorario').value });
-  if (r) { agendaMexida = false; toast($('syncModo').value === 'horario' ? `Schedule saved: every day at ${$('syncHorario').value}.` : 'Schedule saved.'); }
+  if (r) { agendaMexida = false; toast($('syncModo').value === 'horario' ? `Schedule saved: every day at ${$('syncHorario').value}.` : 'התזמון נשמר.'); }
 };
 $('btSincronizar').onclick = async () => {
   if (conversas && !(await chamar($('btSincronizar'), 'salvarSync', { conversas: escolha() }))) return;
-  if (conversas && !conversas.some((c) => c.on)) return toast('Select at least one chat.', true);
-  if (await chamar($('btSincronizar'), 'sincronizar')) toast('Syncing... the files show up in the Telegram folder of the drive.');
+  if (conversas && !conversas.some((c) => c.on)) return toast('יש לבחור לפחות שיחה אחת.', true);
+  if (await chamar($('btSincronizar'), 'sincronizar')) toast('הסנכרון מתבצע... הקבצים יופיעו בתיקיית Telegram שבכונן.');
 };
 $('btBuscar').onclick = async () => {
   const r = await chamar($('btBuscar'), 'buscarMudancas');
-  if (r !== null) toast(r === true ? 'Changes from the other computer applied.' : 'Everything is already the same.');
+  if (r !== null) toast(r === true ? 'השינויים מהמחשב השני הוחלו.' : 'הכול כבר מסונכרן.');
 };
 
 api.aoMudarEstado(render);

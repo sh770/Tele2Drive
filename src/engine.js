@@ -48,11 +48,12 @@ class Engine {
     this.index = new IndexStore(path.join(dataDir, 'indice.json'));
     this.server = null;
     this.mounter = new Mounter({ rclonePath, cacheDir: path.join(this._pastaCache(), 'cache'), log: this.log });
-    this.mounter.onUnexpectedExit = () => { this.miniaturas.parar(); this.log('The drive was unmounted unexpectedly.'); this._emit(); };
+    this.mounter.onUnexpectedExit = () => { this.miniaturas.parar(); this._mountedWithCache = false; this.log('The drive was unmounted unexpectedly.'); this._emit(); };
     this.miniaturas = new Miniaturas({ dir: dataDir, index: this.index, letra: () => (this.mounter.mode === 'rclone' ? this.mounter.letter : null), log: this.log, onChange: () => this._emit() });
     this.user = null;
     // reconectando | desconectado | aguardando-qr | aguardando-codigo | aguardando-senha | conectado | montado
     this.status = this.config.session && this._api() ? 'reconectando' : 'desconectado';
+    this._mountedWithCache = false; // שומרים את מצב המטמון שבו הכונן חובר בפועל.
     this._backupTimer = null;
     this._backingUp = false;
     this.index.onChange = () => { this._scheduleBackup(); this._emit(); };
@@ -82,6 +83,7 @@ class Engine {
       letter: this.config.letter || 'T',
       cacheSizeGB: this.config.cacheSizeGB || 10,
       modoEnvio: this.config.modoEnvio === 'cache' ? 'cache' : 'direto',
+      cacheUnsafe: !!(this._mountedWithCache && !this._cacheModeAllowed()),
       pastaCache: this._pastaCache(),
       cachePreviasMB: this._limitePrevias(),
       cifra: this._cifraInfo(),
@@ -133,7 +135,18 @@ class Engine {
   _cifraInfo() {
     const cofre = this.index.meta.cifra;
     const temChave = !!(this.tg && this.tg.chave);
-    return { ligado: !!this.config.cifrar && temChave, existe: !!cofre, desbloqueada: temChave, precisaSenha: !!cofre && !temChave };
+    return { ligado: !!this.config.cifrar && temChave, existe: !!cofre, desbloqueada: temChave, precisaSenha: !!cofre && !temChave, hasEncryptedFiles: this._hasEncryptedFiles(), cacheBlocked: !this._cacheModeAllowed() };
+  }
+
+  _hasEncryptedFiles() {
+    for (const node of this.index.nodes.values()) {
+      if (node.type === 'file' && (node.parts || []).some((part) => part && (part.cx || part.cipherSize))) return true; // מזהים חלקים שהועלו כשהצפנה הייתה פעילה.
+    }
+    return false;
+  }
+
+  _cacheModeAllowed() {
+    return !this.config.cifrar && !this._hasEncryptedFiles(); // לא מאפשרים מטמון בזמן הצפנה או כאשר קיימים קבצים מוצפנים.
   }
 
   _guardarChave(k) {
@@ -144,6 +157,8 @@ class Engine {
   /** Liga a criptografia dos próximos envios. 1ª vez cria a chave; depois só confere a senha. */
   async ligarCifra(senha) {
     if (!this.tg) throw new Error('Sign in to Telegram first.');
+    if (this._mountedWithCache) throw new Error('כדי להפעיל הצפנה, עברו תחילה למצב העלאה ישירה בהגדרות, שמרו והמתינו לחיבור מחדש של הכונן. מטמון הדיסק עלול לשמור קבצים לפני הצפנתם.');
+    if (this.config.modoEnvio === 'cache') this.config.modoEnvio = 'direto'; // אם הכונן אינו מחובר, עוברים ישירות למצב הבטוח.
     await this.buscarMudancas().catch(() => {}); // outro PC pode já ter criado a chave
     let k;
     if (this.index.meta.cifra && this.tg.chave && !senha) k = this.tg.chave; // já desbloqueada neste PC
@@ -174,6 +189,8 @@ class Engine {
   /** Outro computador: digita a senha para abrir os arquivos cifrados. */
   desbloquearCifra(senha) {
     if (!this.index.meta.cifra) throw new Error('No encrypted files in this account.');
+    if (this._mountedWithCache && !this._cacheModeAllowed()) throw new Error('כדי לפתוח קבצים מוצפנים, עברו תחילה למצב העלאה ישירה בהגדרות, שמרו והמתינו לחיבור מחדש של הכונן. מטמון הדיסק עלול לשמור עותקים מפוענחים.');
+    if (!this.mounter.letter && this.config.modoEnvio === 'cache') this.config.modoEnvio = 'direto'; // אם הכונן אינו מחובר, עוברים למצב ללא מטמון.
     this._guardarChave(cifra.abrirCofre(this.index.meta.cifra, senha));
     this.saveConfig(this.config);
     this.log('Encryption password accepted: the encrypted files open on this computer now.');
@@ -281,7 +298,7 @@ class Engine {
    * até conseguir. Só pede login de novo se o Telegram disser que a sessão foi encerrada.
    */
   async resume() {
-    if (!this._api() || !this.config.session) { this.log(`No saved login (key: ${this._api() ? 'ok' : 'missing'}, session: ${this.config.session ? 'ok' : 'empty'}). Showing login.`); this.status = 'desconectado'; this._emit(); return false; }
+    if (!this._api() || !this.config.session) { this.log(`אין פרטי התחברות שמורים (מפתח: ${this._api() ? 'תקין' : 'חסר'}, הפעלה: ${this.config.session ? 'קיימת' : 'ריקה'}). מציג מסך התחברות.`); this.status = 'desconectado'; this._emit(); return false; }
     this.log('Signing in with the saved login...');
     this.status = 'reconectando';
     this._emit();
@@ -303,7 +320,7 @@ class Engine {
         if (this.status !== 'reconectando') return false;
         const seg = Math.min(5 * (t + 1), 30);
         this._semRede = true;
-        this.log(`No connection to Telegram (${e.errorMessage || e.message}). Retrying in ${seg}s...`);
+        this.log(`אין חיבור ל־Telegram (${e.errorMessage || e.message}). ניסיון נוסף בעוד ${seg} שניות...`);
         this._emit();
         await new Promise((res) => { this._acordar = res; setTimeout(res, seg * 1000); });
       } finally { this._semRede = this.status === 'reconectando' && this._semRede; }
@@ -350,7 +367,7 @@ class Engine {
     this.config.session = this.tg.sessionString();
     // com tempo limite: se o Telegram não responder (ex.: app fechado à força há pouco), tenta de novo
     this.user = await comTempo(this.tg.me(), 30000);
-    this.log('Signed in as', this.user.name || this.user.phone);
+    this.log('התחברות בוצעה בתור', this.user.name || this.user.phone);
     const ch = await comTempo(this.tg.ensureChannel(this.config.channel), 60000);
     if (ch.created) this.log('Private channel created:', ch.title);
     else this.log('Using channel:', ch.title || this.config.channel?.title);
@@ -358,7 +375,7 @@ class Engine {
     this.saveConfig(this.config);
     await this._loadIndex(ch.created);
     this._carregarChave();
-    if (this.index.meta.cifra && !this.tg.chave) this.log('This account has encrypted files: enter the password in Options > Encryption to open them on this computer.');
+    if (this.index.meta.cifra && !this.tg.chave) this.log('בחשבון זה קיימים קבצים מוצפנים: הזינו את הסיסמה בהגדרות ← הצפנת קבצים כדי לפתוח אותם במחשב זה.');
     this.status = 'conectado';
     await this._startServer();
     this._iniciarTimers();
@@ -383,7 +400,7 @@ class Engine {
       }
     } catch (e) { this.log('Could not read the index from the channel:', e.message); }
     migrarCategorias(this.index, this.log);
-    this.log(`Index: ${this.index.stats().files} files, ${this.index.stats().dirs} folders.`);
+    this.log(`אינדקס: ${this.index.stats().files} קבצים, ${this.index.stats().dirs} תיקיות.`);
   }
 
   // ---------- Vários computadores: o índice no canal é mesclado com o local ----------
@@ -501,7 +518,7 @@ class Engine {
         await this.cicloPastas(true).catch((e) => this.log('Folders:', e.errorMessage || e.message));
         const chats = Object.values(this.index.meta.sync?.chats || {}).filter((c) => c.on);
         if (!chats.length) { this.index.meta.sync = this.index.meta.sync || {}; this.index.meta.sync.ultimo = Date.now(); this.index.changed(); return 0; }
-        this.log(`Sincronizando ${chats.length} conversa(s)...`);
+        this.log(`מסנכרן ${chats.length} שיחות...`);
         this._emit();
         const n = await importarConversas(this.tg, this.index, chats, {
           log: this.log,
@@ -523,7 +540,7 @@ class Engine {
   _iniciarTimers() {
     this._pararTimers();
     this._parando = false;
-    this._tBusca = setInterval(() => { if (!this._sync) this.buscarMudancas().catch((e) => this.log('Change check failed:', e.message)); }, 60 * 1000);
+    this._tBusca = setInterval(() => { if (!this._sync) this.buscarMudancas().catch((e) => this.log('בדיקת השינויים נכשלה:', e.message)); }, 60 * 1000);
     // sincronização automática: a cada X minutos ou todo dia num horário (Sincronizar > agenda)
     this._inicioTimers = Date.now();
     const auto = () => {
@@ -570,7 +587,7 @@ class Engine {
 
   reativarPasta(chave) {
     const e = this.pastas.reativar(chave);
-    this.log(`Folder ${e.path} back in the drive (channel "${e.title}").`);
+    this.log(`התיקייה ${e.path} חזרה לכונן (ערוץ "${e.title}").`);
     this.cicloPastas(false).catch(() => {});
     return this._syncInfo();
   }
@@ -589,7 +606,7 @@ class Engine {
     const pa = this.pastas;
     this.server = new DriveServer({
       index: this.index, storage: this.tg, token: this.token, log: this.log, onActivity: () => this._emit(),
-      ganchos: { chaveCifra: () => (this.config.cifrar && this.tg && this.tg.chave) || null, podeAbrirCifrado: () => !!(this.tg && this.tg.chave), canalPara: (p) => pa.canalPara(p), aoCriarPasta: (p) => pa.aoCriarPasta(p), aoMover: (a, b, c) => pa.aoMover(a, b, c), antesDeApagar: (p) => pa.antesDeApagar(p), aoListar: (arqs) => { if (this.tg) this.tg.preaquecer(arqs); this.miniaturas.priorizar(arqs); } },
+      ganchos: { chaveCifra: () => (this.config.cifrar && this.tg && this.tg.chave) || null, podeAbrirCifrado: () => !!(this.tg && this.tg.chave), canalPara: (p) => pa.canalPara(p), aoCriarPasta: (p) => pa.aoCriarPasta(p), aoMover: (a, b, c) => pa.aoMover(a, b, c), antesDeApagar: (p) => pa.antesDeApagar(p), aoExcluirLixeira: (p) => pa.aoExcluirLixeira(p), aoListar: (arqs) => { if (this.tg) this.tg.preaquecer(arqs); this.miniaturas.priorizar(arqs); } },
     });
     await this.server.listen(0);
     this.log('Local server ready on port', this.server.port);
@@ -598,6 +615,11 @@ class Engine {
   async mount(letter) {
     if (!this.server) throw new Error('Sign in to Telegram first.');
     if (this.mounter.letter) return this.state();
+    if (this.config.modoEnvio === 'cache' && !this._cacheModeAllowed()) {
+      this.config.modoEnvio = 'direto'; // לא מאפשרים מטמון מקומי כאשר יש תוכן מוצפן.
+      this.saveConfig(this.config);
+      this.log('הכונן יתחבר במצב העלאה ישירה: מטמון בדיסק עלול להכיל קבצים מפוענחים.');
+    }
     if (letter) { this.config.letter = letter; this.saveConfig(this.config); }
     else {
       // automático: usa a letra salva (padrão T) ou a primeira livre a partir do fim
@@ -605,7 +627,9 @@ class Engine {
       const pref = this.config.letter || 'T';
       if (!livres.includes(pref) && livres.length) { this.config.letter = livres.includes('T') ? 'T' : livres[livres.length - 1]; this.saveConfig(this.config); }
     }
-    const r = await this.mounter.mount({ letter: this.config.letter || 'T', port: this.server.port, token: this.token, label: 'Tele2Drive', cacheSizeGB: this.config.cacheSizeGB, comCache: this.config.modoEnvio === 'cache' });
+    const usarCache = this.config.modoEnvio === 'cache'; // שומרים את מצב המטמון בפועל לפני החיבור.
+    const r = await this.mounter.mount({ letter: this.config.letter || 'T', port: this.server.port, token: this.token, label: 'Tele2Drive', cacheSizeGB: this.config.cacheSizeGB, comCache: usarCache });
+    this._mountedWithCache = usarCache && r.mode === 'rclone'; // מתעדים מטמון רק אם חיבור rclone בפועל משתמש בו.
     this.status = 'montado';
     if (r.mode === 'rclone' && this.config.miniaturas !== false) this.miniaturas.iniciar();
     this._limparDisco(r.mode === 'rclone' && this.config.modoEnvio === 'cache');
@@ -637,6 +661,7 @@ class Engine {
   async unmount() {
     this.miniaturas.parar();
     await this.mounter.unmount();
+    this._mountedWithCache = false; // הכונן כבר אינו משתמש במטמון המקומי.
     if (this.status === 'montado') this.status = 'conectado';
     this.log('Drive unmounted.');
     this._emit();
@@ -670,7 +695,9 @@ class Engine {
   setOpcoesCache({ modoEnvio, cachePreviasMB, pastaCache }) {
     let remontar = false;
     if (modoEnvio !== undefined) {
-      const m = modoEnvio === 'cache' ? 'cache' : 'direto';
+      const pedidoCache = modoEnvio === 'cache';
+      const m = pedidoCache && this._cacheModeAllowed() ? 'cache' : 'direto';
+      if (pedidoCache && m !== 'cache') this.log('מטמון העלאה בדיסק הושבת: הוא עלול לשמור תוכן גלוי של קבצים מוצפנים.'); // מונעים שמירת תוכן מפוענח בדיסק.
       if ((this.config.modoEnvio === 'cache' ? 'cache' : 'direto') !== m) remontar = true;
       this.config.modoEnvio = m;
     }
@@ -707,7 +734,7 @@ class Engine {
 
   _scheduleBackup() {
     clearTimeout(this._backupTimer);
-    this._backupTimer = setTimeout(() => this.backupNow().catch((e) => this.log('Index backup failed:', e.message)), 30000);
+    this._backupTimer = setTimeout(() => this.backupNow().catch((e) => this.log('גיבוי האינדקס נכשל:', e.message)), 30000);
   }
 
   backupNow() {
@@ -718,7 +745,7 @@ class Engine {
       try {
         const remoto = await this.tg.findLatestIndex(this.config.lastBackupMsgId);
         if (remoto && !remoto.igual) this._aplicarRemoto(remoto);
-      } catch (e) { this.log('Could not check the channel index:', e.message); }
+      } catch (e) { this.log('לא ניתן לבדוק את אינדקס הערוץ:', e.message); }
       const old = this.config.lastBackupMsgId;
       const json = this.index.toJSON();
       const id = await this.tg.backupIndex(json);

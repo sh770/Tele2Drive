@@ -86,9 +86,10 @@ function req(port, method, p, body, headers = {}) {
   assert.ok(pa.entrada('/Imagens'));
   console.log('OK: renomear a pasta renomeia o canal');
 
-  // 4) apagar arquivo dentro da pasta apaga a mensagem do canal
+  // 4) מחיקת קובץ מתוך תיקייה מעבירה אותו לסל ושומרת את הודעת הערוץ.
   await req(port, 'DELETE', '/Imagens/b.jpg');
-  assert.strictEqual(canalFotos.msgs.size, 3);
+  assert.strictEqual(canalFotos.msgs.size, 4);
+  assert.strictEqual(index.isOriginalPathTrashed('/Imagens/b.jpg'), true);
   console.log('OK: apagar arquivo apaga no canal');
 
   // 5) canal criado pelo celular vira pasta; envios do celular aparecem
@@ -116,18 +117,19 @@ function req(port, method, p, body, headers = {}) {
   assert.ok(index.get('/Backup Celular/praia.jpg'), 'pasta acompanhou o nome do canal');
   console.log('OK: apagar e renomear pelo celular reflete na unidade');
 
-  // 7) apagar a pasta inteira: canal e mensagens ficam; não volta sozinha; dá para trazer de volta
+  // 7) מחיקת תיקייה מעבירה אותה לסל; שחזור מתבצע בהעברה חזרה לנתיב המקורי.
   const antes = canalFotos.msgs.size;
   await req(port, 'DELETE', '/Imagens');
-  assert.strictEqual(canalFotos.msgs.size, antes, 'apagar a pasta não apaga o canal');
+  assert.strictEqual(canalFotos.msgs.size, antes, 'מחיקה רכה אינה מוחקת את הערוץ');
   await pa.detectar(); await pa.importar();
-  assert.ok(!index.get('/Imagens'), 'pasta tirada não volta sozinha');
-  for (const m of canalFotos.msgs.values()) m.date -= 3600; // mensagens antigas (recuperáveis)
-  pa.reativar(pa.lista().find((x) => x.path === '/Imagens').chave);
+  assert.ok(!index.get('/Imagens'), 'תיקייה שבסל אינה חוזרת אוטומטית');
+  const pastaNaLixeira = [...index.nodes.values()].find((n) => n.type === 'dir' && n.trashOriginalPath === '/Imagens');
+  assert.ok(pastaNaLixeira, 'תיקיית המקור נשמרה בסל המחזור');
+  await req(port, 'MOVE', pastaNaLixeira.path, null, { Destination: '/Imagens', Overwrite: 'F' });
   await pa.importar();
-  assert.ok(index.get('/Imagens/2024/c.txt'), 'volta no mesmo caminho (subpasta)');
+  assert.ok(index.get('/Imagens/2024/c.txt'), 'התיקייה שוחזרה באותו נתיב (כולל תת-תיקייה)');
   assert.ok(index.get('/Imagens/a.jpg') && index.get('/Imagens/solto.txt'));
-  console.log('OK: apagar a pasta preserva o canal e dá para trazer de volta');
+  console.log('OK: folder recycle-bin restore preserves the Telegram channel');
 
   // 8) canal apagado no Telegram -> pasta sai da unidade e da lista
   tg.canais.delete(cel.id);
@@ -142,7 +144,7 @@ function req(port, method, p, body, headers = {}) {
   await pa.detectar(); await pa.importar();
   assert.ok(index.get('/Extra/a.txt'), 'canal novo virou pasta com arquivo');
   await req(port, 'DELETE', '/Extra');
-  assert.ok(pa.lista().some((x) => x.path === '/Extra' && x.off), 'pasta aparece como fora da unidade');
+  assert.ok(pa.lista().some((x) => x.path === '/Extra' && x.inTrash), 'תיקייה שנמחקה מופיעה כמצויה בסל המחזור');
   tg.canais.delete(String(extra.id));
   await pa.detectar();
   assert.ok(!pa.lista().some((x) => x.path === '/Extra'), 'canal apagado tira a pasta da lista mesmo com ela fora da unidade');
