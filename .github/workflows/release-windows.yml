@@ -1,12 +1,6 @@
 name: Build and publish Windows release
 
 on:
-  workflow_dispatch:
-    inputs:
-      tag_name:
-        description: "Release tag to create, for example v0.11.1"
-        required: true
-        type: string
   push:
     tags:
       - "v*"
@@ -25,7 +19,7 @@ jobs:
       - name: Check out source
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: ${{ github.event_name == 'workflow_dispatch' && 'security-hardening' || github.ref }}
+          ref: ${{ github.ref }}
           persist-credentials: false
 
       - name: Set up Node.js
@@ -72,15 +66,9 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-          INPUT_TAG_NAME: ${{ inputs.tag_name }}
-          EVENT_NAME: ${{ github.event_name }}
           REF_NAME: ${{ github.ref_name }}
         run: |
-          if ($env:EVENT_NAME -eq "workflow_dispatch") {
-            $tag = $env:INPUT_TAG_NAME.Trim()
-          } else {
-            $tag = $env:REF_NAME
-          }
+          $tag = $env:REF_NAME
           if ($tag -notmatch '^v\d+\.\d+\.\d+([-.][0-9A-Za-z.-]+)?$') {
             throw "Invalid release tag: $tag"
           }
