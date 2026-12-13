@@ -135,7 +135,7 @@ class Engine {
   _cifraInfo() {
     const cofre = this.index.meta.cifra;
     const temChave = !!(this.tg && this.tg.chave);
-    return { ligado: !!this.config.cifrar && temChave, existe: !!cofre, desbloqueada: temChave, precisaSenha: !!cofre && !temChave, hasEncryptedFiles: this._hasEncryptedFiles() };
+    return { ligado: !!this.config.cifrar && temChave, existe: !!cofre, desbloqueada: temChave, precisaSenha: !!cofre && !temChave, hasEncryptedFiles: this._hasEncryptedFiles(), cacheBlocked: !this._cacheModeAllowed() };
   }
 
   _hasEncryptedFiles() {
