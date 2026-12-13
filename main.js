@@ -343,7 +343,7 @@ ipcMain.handle('opcoes', wrap(() => {
     autoStart: app.getLoginItemSettings(LOGIN_ITEM).openAtLogin,
     cacheSizeGB: config.cacheSizeGB || 10,
     miniaturas: config.miniaturas !== false,
-    modoEnvio: cacheBlocked ? 'direto' : (config.modoEnvio === 'cache' ? 'cache' : 'direto'),
+    modoEnvio: config.modoEnvio === 'cache' ? 'cache' : 'direto',
     cacheBlocked,
     cachePreviasMB: engine._limitePrevias(),
     pastaCache: engine._pastaCache(),
