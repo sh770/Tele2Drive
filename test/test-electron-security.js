@@ -34,7 +34,7 @@ assert.match(main, /fs\.writeFileSync\(backupTmp, txt\)/); // כתיבת הגי�
 assert.match(main, /fs\.renameSync\(backupTmp, configFile \+ '\.bak'\)/); // מחליפים גיבוי רק לאחר כתיבה מלאה.
 assert.match(main, /fs\.unlinkSync\(configFile \+ '\.bak'\)/); // מסירים גיבוי ישן שעלול להכיל סודות גלויים אם כתיבת הגיבוי נכשלה.
 assert.match(main, /fs\.unlinkSync\(path\.join\(dataDir, 'chave-local\.bin'\)\)/); // מפתח legacy מוסר לאחר המרה מוצלחת.
-assert.match(main, /cacheBlocked: !engine\._cacheModeAllowed\(\)/); // הממשק מקבל מידע על חסימת מטמון.
+assert.match(main, /const cacheBlocked = !engine\._cacheModeAllowed\(\)/); // הממשק מקבל מידע על חסימת מטמון.
 assert.match(main, /JSON\.stringify\(String\(process\.env\.TELEDISCO_SHOT_TAB\)\)/); // ערך בדיקת צילום מקודד לפני הזרקה ל-JavaScript.
 assert.match(mount, /RCLONE_WEBDAV_BEARER_TOKEN:\s*token/); // מעבירים את סיסמת ה-WebDAV בסביבת התהליך.
 assert.ok(!mount.includes('--webdav-bearer-token=')); // מונעים חשיפת ה-token בשורת הפקודה של rclone.
