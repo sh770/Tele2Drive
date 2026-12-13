@@ -33,7 +33,7 @@ jobs:
         run: npm ci
       - name: Verify patched build dependencies
         run: |
-          node -e "const expected = { 'cross-spawn': '7.1.2', tar: '8.1.7' }; for (const [name, version] of Object.entries(expected)) { const actual = require(name + '/package.json').version; console.log(name + ': ' + actual); if (actual !== version) process.exitCode = 1; }"
+          node -e "const expected = { 'cross-spawn': '7.1.2', tar: '8.1.7', teleproto: '1.237.0' }; for (const [name, version] of Object.entries(expected)) { const actual = require(name + '/package.json').version; console.log(name + ': ' + actual); if (actual !== version) process.exitCode = 1; }"
       - name: Download Electron runtime
         run: node node_modules/electron/install.js
       - name: Report dependency vulnerabilities
