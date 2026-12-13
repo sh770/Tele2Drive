@@ -30,31 +30,49 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
 
-      - name: Run npm security audit
+      - name: Run full and production-only security audits
         shell: bash
         run: |
           npm audit --json > npm-audit.json || true
+          npm audit --omit=dev --json > npm-audit-production.json || true
+          npm audit fix --dry-run --json > npm-audit-fix-preview.json || true
+          npm audit fix --dry-run --force --json > npm-audit-force-preview.json || true
           node <<'NODE'
           const fs = require('node:fs');
-          const report = JSON.parse(fs.readFileSync('npm-audit.json', 'utf8'));
-          const counts = report.metadata?.vulnerabilities || {};
-          console.log('Vulnerability totals:', JSON.stringify(counts));
-          for (const [name, item] of Object.entries(report.vulnerabilities || {})) {
-            console.log(JSON.stringify({
-              package: name,
-              severity: item.severity,
-              isDirect: item.isDirect,
-              range: item.range,
-              via: item.via.map(v => typeof v === 'string' ? v : v.name),
-              fixAvailable: item.fixAvailable
+          for (const file of ['npm-audit.json', 'npm-audit-production.json']) {
+            const report = JSON.parse(fs.readFileSync(file, 'utf8'));
+            console.log(file, JSON.stringify(report.metadata?.vulnerabilities || {}));
+            for (const [name, item] of Object.entries(report.vulnerabilities || {})) {
+              console.log(JSON.stringify({
+                package: name,
+                severity: item.severity,
+                isDirect: item.isDirect,
+                range: item.range,
+                advisories: item.via,
+                fixAvailable: item.fixAvailable
+              }));
+            }
+          }
+          for (const file of ['npm-audit-fix-preview.json', 'npm-audit-force-preview.json']) {
+            const report = JSON.parse(fs.readFileSync(file, 'utf8'));
+            console.log(file, JSON.stringify({
+              added: report.added,
+              removed: report.removed,
+              changed: report.changed,
+              audit: report.audit?.metadata?.vulnerabilities || report.metadata?.vulnerabilities,
+              error: report.error
             }));
           }
           NODE
 
-      - name: Upload full audit report
+      - name: Upload complete audit and fix-preview reports
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: npm-security-audit
-          path: npm-audit.json
+          path: |
+            npm-audit.json
+            npm-audit-production.json
+            npm-audit-fix-preview.json
+            npm-audit-force-preview.json
           if-no-files-found: error
           retention-days: 14
