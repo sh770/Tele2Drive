@@ -31,6 +31,7 @@ assert.match(main, /startsWith\('l1:'\) && dpapiAvailable/); // גם הצפנה 
 assert.match(main, /saveConfig\(cfg\)/); // קובץ ההגדרות והגיבוי נשמרים לאחר ההצפנה.
 assert.match(main, /fs\.writeFileSync\(backupTmp, txt\)/); // כתיבת הגיבוי חייבת להצליח לפני סיום המיגרציה.
 assert.match(main, /fs\.renameSync\(backupTmp, configFile \+ '\.bak'\)/); // מחליפים גיבוי רק לאחר כתיבה מלאה.
+assert.match(main, /fs\.unlinkSync\(configFile \+ '\.bak'\)/); // מסירים גיבוי ישן שעלול להכיל סודות גלויים אם כתיבת הגיבוי נכשלה.
 assert.match(main, /fs\.unlinkSync\(path\.join\(dataDir, 'chave-local\.bin'\)\)/); // מפתח legacy מוסר לאחר המרה מוצלחת.
 assert.match(main, /JSON\.stringify\(String\(process\.env\.TELEDISCO_SHOT_TAB\)\)/); // ערך בדיקת צילום מקודד לפני הזרקה ל-JavaScript.
 assert.match(mount, /RCLONE_WEBDAV_BEARER_TOKEN:\s*token/); // מעבירים את סיסמת ה-WebDAV בסביבת התהליך.
